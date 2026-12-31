@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import utcnow
 from app.errors import AppError
 from app.models import User, UserSession
-from app.schemas.auth import LoginRequest, SignupRequest
+from app.schemas.auth import LoginRequest, ProfileUpdate, SignupRequest
 from app.security import hash_password, hash_token, new_token, verify_password
 
 SESSION_LIFETIME = timedelta(days=30)
@@ -76,6 +76,12 @@ def find_user_by_token(db: Session, token: str) -> User | None:
         .join(UserSession, UserSession.user_id == User.id)
         .where(UserSession.token_hash == hash_token(token), UserSession.expires_at > utcnow())
     )
+
+
+def update_profile(db: Session, user: User, data: ProfileUpdate) -> User:
+    user.nickname = data.nickname
+    db.commit()
+    return user
 
 
 def reset_password(db: Session, email: str, new_password: str) -> bool:

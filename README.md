@@ -1,9 +1,10 @@
-# OurLog 백엔드
+# OurLog
 
-두 사람이 함께 쓰는 커플 다이어리의 API 서버다. 기분만 골라도 일기가 저장된다.
+두 사람이 함께 쓰는 커플 다이어리다. API 서버와 화면(`frontend/`)이 함께 있다. 기분만 골라도 일기가 저장된다.
 
 - FastAPI, Pydantic v2, SQLAlchemy 2.0(동기) + PyMySQL, Alembic, Pillow, pytest
 - MariaDB 12.3 (InnoDB, utf8mb4)
+- 화면: React 19, TypeScript, Vite
 - 화면을 만들 때 볼 문서: [API.md](API.md)
 
 ## 처음 실행하기
@@ -37,7 +38,22 @@ Python 3.12 이상과 MariaDB 12.3이 필요하다. 명령은 모두 이 폴더�
    .venv\Scripts\python -m uvicorn app.main:app --reload
    ```
 
-http://localhost:8000 을 열면 API를 눌러 볼 수 있는 문서 화면이 나온다. 다음부터는 마지막 명령만 실행하면 된다. 끄려면 Ctrl+C를 누른다.
+http://localhost:8000 을 열면 화면이, http://localhost:8000/docs 를 열면 API를 눌러 볼 수 있는 문서가 나온다. 아직 화면을 빌드하지 않았다면 첫 주소도 문서로 이동한다. 다음부터는 마지막 명령만 실행하면 된다. 끄려면 Ctrl+C를 누른다.
+
+## 화면
+
+서버는 빌드한 결과인 `frontend/dist`를 같은 주소에서 보여준다. 이 폴더는 커밋하지 않으므로, 새로 내려받았거나 화면 코드를 고쳤다면 다시 빌드한다. [Node.js](https://nodejs.org) 22 이상이 필요하고, 서버는 다시 켜지 않아도 된다.
+
+```powershell
+cd frontend
+npm ci
+npm run build
+```
+
+고치면서 바로 보려면 API 서버를 켜 둔 채 `npm run dev`를 실행하고 http://localhost:5173 을 연다.
+
+- **데모:** 로그인 화면의 "데모로 둘러보기"는 서버에 아무것도 보내지 않고 그 브라우저의 `localStorage`만 쓴다. `src/lib/demo.ts`가 API와 같은 모양으로 응답하므로 화면 코드는 하나다. API 응답을 바꾸면 이 파일도 맞춘다.
+- **아직 없는 것:** 알림 보내기, 비밀번호 찾기, 이용약관과 개인정보 안내문. 알림 스위치는 설정값만 브라우저에 저장한다.
 
 ## 환경 변수
 
@@ -89,9 +105,13 @@ app/
   rate_limit.py    요청 횟수 제한
   errors.py        공통 에러 형식
   cli.py           관리자 명령
+  frontend.py      빌드한 화면 보여주기
   models/ schemas/ services/ routers/
 migrations/        테이블당 하나씩 나눈 마이그레이션
 tests/
+frontend/src/
+  lib/             API 요청, 로그인 상태, 데모
+  components/ pages/
 ```
 
 ## 설계 이유
@@ -117,7 +137,8 @@ tests/
 - DB와 `PHOTO_DIR`을 함께 백업한다. 한쪽만 되돌리면 사진이 맞지 않는다.
 - 프록시의 요청 크기 제한을 11MB 이상으로 둔다. nginx 기본값은 1MB라 사진이 올라가지 않는다.
 - 검색어도 일기 내용의 일부다. 앱은 접근 로그에서 `?` 뒤를 지우지만, 프록시 로그는 따로 설정해야 한다.
-- 화면을 같은 도메인에 붙이면 `app/main.py`의 `/` → `/docs` 이동을 지운다.
+- 화면을 빌드해 `frontend/dist`를 함께 올린다. 화면과 API가 같은 도메인이므로 CORS 설정이 필요 없다.
+- 실제 사용자를 받기 전에 이용약관과 개인정보 안내문을 만들어 가입 화면에 연결한다.
 
 ## Docker Compose
 

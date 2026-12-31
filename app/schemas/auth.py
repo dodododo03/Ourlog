@@ -26,6 +26,10 @@ class LoginRequest(BaseModel):
     password: Annotated[str, StringConstraints(max_length=128)]
 
 
+class ProfileUpdate(BaseModel):
+    nickname: Nickname
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

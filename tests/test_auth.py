@@ -156,3 +156,17 @@ def test_me_requires_valid_cookie(client):
     assert client.get("/api/auth/me").status_code == 401
     client.cookies.set(SESSION_COOKIE, "forged-token")
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_update_nickname(client, make_client):
+    assert client.patch("/api/auth/me", json={"nickname": "새이름"}).status_code == 401
+    client.post("/api/auth/signup", json=USER)
+    response = client.patch("/api/auth/me", json={"nickname": "  새이름 💛 "})
+    assert (response.status_code, response.json()["nickname"]) == (200, "새이름 💛")
+    assert client.get("/api/auth/me").json()["nickname"] == "새이름 💛"
+
+
+@pytest.mark.parametrize("nickname", ["", "   ", "가" * 31, None])
+def test_update_nickname_rejects_invalid(client, nickname):
+    client.post("/api/auth/signup", json=USER)
+    assert client.patch("/api/auth/me", json={"nickname": nickname}).status_code == 422

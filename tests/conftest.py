@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from PIL import Image  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app import rate_limit  # noqa: E402
+from app import frontend, rate_limit  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -41,6 +41,12 @@ def migrated_db():
     yield
     engine.dispose()
     shutil.rmtree(PHOTO_DIR, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def no_built_frontend(monkeypatch, tmp_path):
+    """개발 PC에 빌드한 화면이 있어도 결과가 달라지지 않게 한다."""
+    monkeypatch.setattr(frontend, "DIST", tmp_path / "dist")
 
 
 @pytest.fixture(autouse=True)

@@ -1,0 +1,19 @@
+{
+  "name": "OurLog (아워로그) - 우리의 문장이 쌓이는 커플 다이어리",
+  "short_name": "OurLog",
+  "description": "너와 나의 오늘이 차곡차곡 쌓이는 둘만의 기록 공간",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8F5EF",
+  "theme_color": "#E96552",
+  "icons": [
+    {
+      "src": "/ourlog-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

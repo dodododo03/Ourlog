@@ -4,7 +4,7 @@ from app import rate_limit
 from app.config import get_settings
 from app.dependencies import SESSION_COOKIE, ClientIp, CurrentUser, DbSession, SessionToken
 from app.models import User
-from app.schemas.auth import LoginRequest, SignupRequest, UserResponse
+from app.schemas.auth import LoginRequest, ProfileUpdate, SignupRequest, UserResponse
 from app.services import auth as auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -58,3 +58,8 @@ def logout(response: Response, db: DbSession, token: SessionToken = None) -> Non
 @router.get("/me", response_model=UserResponse)
 def me(user: CurrentUser) -> User:
     return user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_me(data: ProfileUpdate, user: CurrentUser, db: DbSession) -> User:
+    return auth_service.update_profile(db, user, data)
