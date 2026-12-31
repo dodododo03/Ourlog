@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from app.config import get_settings
 from app.errors import register_error_handlers
@@ -39,3 +40,9 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    """아직 화면이 없으므로 API 문서로 보낸다. 프론트를 붙이면 지운다."""
+    return RedirectResponse("/docs")

@@ -111,3 +111,8 @@ def test_root_db_user_is_rejected():
 def test_unknown_path_uses_common_error_format(client):
     response = client.get("/api/nope")
     assert (response.status_code, code(response)) == (404, "NOT_FOUND")
+
+
+def test_root_redirects_to_docs(client):
+    response = client.get("/", follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (307, "/docs")
