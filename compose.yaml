@@ -1,0 +1,22 @@
+# 로컬 개발용 MariaDB
+services:
+  db:
+    image: mariadb:12.3
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?.env에 MARIADB_ROOT_PASSWORD를 넣어 주세요}
+      MARIADB_DATABASE: diary
+      MARIADB_USER: diary_app
+      MARIADB_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD를 넣어 주세요}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_uca1400_ai_ci
+    ports:
+      - "127.0.0.1:${DB_PORT:-3307}:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  db-data:
