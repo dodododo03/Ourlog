@@ -68,3 +68,29 @@ def client(make_client):
 def db():
     with SessionLocal() as session:
         yield session
+
+
+@pytest.fixture
+def login_as(make_client):
+    """새 사용자로 가입해 로그인된 클라이언트를 돌려준다."""
+
+    def _login(name: str) -> TestClient:
+        client = make_client()
+        response = client.post(
+            "/api/auth/signup",
+            json={"email": f"{name}@example.com", "password": "password-123", "nickname": name},
+        )
+        assert response.status_code == 201
+        return client
+
+    return _login
+
+
+@pytest.fixture
+def alice(login_as):
+    return login_as("alice")
+
+
+@pytest.fixture
+def bob(login_as):
+    return login_as("bob")

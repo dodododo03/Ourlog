@@ -1,20 +1,17 @@
-import unicodedata
-from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from app.schemas.common import UtcDatetime, nfc
+
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
 NewPassword = Annotated[str, StringConstraints(min_length=8, max_length=128)]
-# 맥/iOS는 한글을 자모로 풀어(NFD) 보낼 수 있어 완성형(NFC)으로 통일한 뒤 길이를 잰다.
 Nickname = Annotated[
     str,
     StringConstraints(strip_whitespace=True),
-    AfterValidator(lambda v: unicodedata.normalize("NFC", v)),
+    AfterValidator(nfc),
     Field(min_length=1, max_length=30),
 ]
-# DB에서 꺼낸 시각에 UTC 표시를 붙여 JSON이 Z로 끝나게 한다.
-UtcDatetime = Annotated[datetime, AfterValidator(lambda v: v.replace(tzinfo=UTC))]
 
 
 class SignupRequest(BaseModel):

@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 
 from app.config import get_settings
 from app.errors import register_error_handlers
-from app.routers import auth
+from app.routers import auth, entries
 from app.security import OriginCheckMiddleware
 
 
@@ -40,6 +40,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(entries.router)
 
 
 @app.get("/", include_in_schema=False)
