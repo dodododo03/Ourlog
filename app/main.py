@@ -6,8 +6,8 @@ from fastapi.responses import RedirectResponse
 
 from app.config import get_settings
 from app.errors import register_error_handlers
-from app.routers import auth, entries
-from app.security import OriginCheckMiddleware
+from app.routers import auth, couple, entries
+from app.security import BodyLimitMiddleware, OriginCheckMiddleware
 
 
 class HideQueryString(logging.Filter):
@@ -29,18 +29,21 @@ app = FastAPI(title="Diary API")
 register_error_handlers(app)
 
 # 나중에 추가한 미들웨어가 바깥쪽이다. CORS가 바깥에 있어야 403 응답도 프론트가 읽을 수 있다.
+app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.allowed_origins)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
     expose_headers=["Retry-After"],
 )
 
 app.include_router(auth.router)
+app.include_router(couple.router)
 app.include_router(entries.router)
+app.include_router(entries.archive_router)
 
 
 @app.get("/", include_in_schema=False)

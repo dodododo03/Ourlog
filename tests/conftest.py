@@ -1,4 +1,9 @@
+import io
 import os
+import shutil
+import tempfile
+from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -9,10 +14,14 @@ os.environ["DB_NAME"] = os.environ.get("TEST_DB_NAME", TEST_DB)
 os.environ["APP_ORIGIN"] = "https://testserver"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
 os.environ["COOKIE_SECURE"] = "true"
+# 실제 사진 폴더를 건드리지 않게 테스트마다 비우는 임시 폴더를 쓴다.
+PHOTO_DIR = Path(tempfile.mkdtemp(prefix="diary-test-photos-"))
+os.environ["PHOTO_DIR"] = str(PHOTO_DIR)
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from PIL import Image  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app import rate_limit  # noqa: E402
@@ -31,6 +40,7 @@ def migrated_db():
     command.upgrade(Config("alembic.ini"), "head")
     yield
     engine.dispose()
+    shutil.rmtree(PHOTO_DIR, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
@@ -38,12 +48,10 @@ def clean_state(migrated_db):
     with engine.begin() as connection:
         for table in reversed(Base.metadata.sorted_tables):
             connection.execute(table.delete())
-    for limiter in (
-        rate_limit.login_by_ip,
-        rate_limit.login_by_ip_email,
-        rate_limit.signup_by_ip,
-    ):
+    for limiter in rate_limit.ALL:
         limiter.clear()
+    for path in PHOTO_DIR.glob("*"):
+        path.unlink()
 
 
 @pytest.fixture
@@ -86,11 +94,63 @@ def login_as(make_client):
     return _login
 
 
-@pytest.fixture
-def alice(login_as):
-    return login_as("alice")
+def invite_token(client) -> str:
+    response = client.post("/api/couple/invites")
+    assert response.status_code == 201
+    return response.json()["token"]
+
+
+def make_couple(first, second) -> None:
+    assert first.post("/api/couple", json={}).status_code == 201
+    response = second.post("/api/invites/accept", json={"token": invite_token(first)})
+    assert response.status_code == 200
+
+
+def write(client, **fields) -> dict:
+    """일기를 하나 쓰고 응답을 돌려준다."""
+    body = {"request_id": str(uuid4()), "entry_date": "2026-12-25", "mood": "happy", **fields}
+    response = client.post("/api/entries", json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def image_bytes(fmt="JPEG", size=(80, 60), mode="RGB", color=None, **options) -> bytes:
+    buffer = io.BytesIO()
+    Image.new(mode, size, color or "red").save(buffer, fmt, **options)
+    return buffer.getvalue()
+
+
+def upload(client, entry_id, data=None, name="photo.jpg", type_="image/jpeg"):
+    return client.put(
+        f"/api/entries/{entry_id}/photo", files={"file": (name, data or image_bytes(), type_)}
+    )
+
+
+def stored_photos() -> list[str]:
+    return sorted(path.name for path in PHOTO_DIR.glob("*"))
 
 
 @pytest.fixture
-def bob(login_as):
-    return login_as("bob")
+def couple(login_as):
+    """앨리스와 밥은 한 커플이다."""
+    alice, bob = login_as("alice"), login_as("bob")
+    make_couple(alice, bob)
+    return alice, bob
+
+
+@pytest.fixture
+def alice(couple):
+    return couple[0]
+
+
+@pytest.fixture
+def bob(couple):
+    return couple[1]
+
+
+@pytest.fixture
+def carol(login_as):
+    """다른 공간을 쓰는 사람"""
+    client = login_as("carol")
+    assert client.post("/api/couple", json={}).status_code == 201
+    return client

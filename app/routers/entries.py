@@ -1,23 +1,29 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Header, Query, Response, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import AfterValidator, Field, StringConstraints
 
 from app.dependencies import CurrentUser, DbSession
-from app.models import Entry
 from app.schemas.common import nfc
 from app.schemas.entry import (
+    ArchiveResponse,
     ConflictResponse,
-    EntryDate,
+    EntryCreate,
     EntryResponse,
-    EntryWrite,
-    MonthItem,
+    EntryUpdate,
+    Hearts,
     MonthResponse,
+    RecentResponse,
     SearchResponse,
 )
+from app.services import archive as archive_service
 from app.services import entry as entry_service
+from app.services import photo as photo_service
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
+archive_router = APIRouter(prefix="/api/archive", tags=["archive"])
 
 Month = Annotated[str, Query(pattern=r"^[12][0-9]{3}-(0[1-9]|1[0-2])$", examples=["2027-01"])]
 SearchText = Annotated[
@@ -27,54 +33,121 @@ SearchText = Annotated[
     Field(min_length=1, max_length=100),
     Query(),
 ]
+Page = Annotated[int, Query(ge=1, le=100_000)]
+Size = Annotated[int, Query(ge=1, le=50)]
+IfNoneMatch = Annotated[str | None, Header()]
 
 
-@router.get("", response_model=MonthResponse)
+def _photo_response(name: str, if_none_match: str | None) -> Response:
+    # no-cache: 브라우저가 저장해 두더라도 볼 때마다 권한을 다시 확인하게 한다.
+    headers = {
+        "ETag": f'"{name}"',
+        "Cache-Control": "private, no-cache",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if if_none_match == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
+    path = photo_service.path_of(name)
+    if not path.is_file():
+        raise entry_service.photo_not_found()
+    return FileResponse(path, media_type="image/webp", headers=headers)
+
+
+@router.get("")
 def list_month(month: Month, user: CurrentUser, db: DbSession) -> MonthResponse:
-    rows = entry_service.list_month(db, user.id, month)
-    return MonthResponse(month=month, items=[MonthItem.model_validate(r) for r in rows])
+    return MonthResponse(month=month, items=entry_service.list_month(db, user.id, month))
 
 
-# /{entry_date}보다 먼저 등록해야 "search"가 날짜로 해석되지 않는다.
-@router.get("/search", response_model=SearchResponse)
+# /{entry_id}보다 먼저 등록해야 "recent"와 "search"가 id로 해석되지 않는다.
+@router.get("/recent")
+def list_recent(
+    user: CurrentUser, db: DbSession, limit: Annotated[int, Query(ge=1, le=20)] = 5
+) -> RecentResponse:
+    return RecentResponse(items=entry_service.list_recent(db, user.id, limit))
+
+
+@router.get("/search")
 def search(
-    q: SearchText,
-    user: CurrentUser,
-    db: DbSession,
-    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
-    size: Annotated[int, Query(ge=1, le=50)] = 20,
+    q: SearchText, user: CurrentUser, db: DbSession, page: Page = 1, size: Size = 20
 ) -> SearchResponse:
     items, total = entry_service.search(db, user.id, q, page, size)
-    return SearchResponse(
-        items=[EntryResponse.model_validate(i) for i in items],
-        page=page,
-        size=size,
-        total=total,
-    )
+    return SearchResponse(items=items, page=page, size=size, total=total)
 
 
-@router.get("/{entry_date}", response_model=EntryResponse)
-def get_entry(entry_date: EntryDate, user: CurrentUser, db: DbSession) -> Entry:
-    return entry_service.get(db, user.id, entry_date)
-
-
-@router.put(
-    "/{entry_date}",
-    response_model=EntryResponse,
-    responses={201: {"model": EntryResponse}, 409: {"model": ConflictResponse}},
+@router.post(
+    "",
+    status_code=201,
+    responses={200: {"model": EntryResponse}, 409: {"model": ConflictResponse}},
 )
-def save_entry(
-    entry_date: EntryDate,
-    data: EntryWrite,
-    response: Response,
-    user: CurrentUser,
-    db: DbSession,
-) -> Entry:
-    entry, created = entry_service.save(db, user.id, entry_date, data)
+def create_entry(
+    data: EntryCreate, response: Response, user: CurrentUser, db: DbSession
+) -> EntryResponse:
+    entry, created = entry_service.create(db, user.id, data)
     response.status_code = 201 if created else 200
     return entry
 
 
-@router.delete("/{entry_date}", status_code=204)
-def delete_entry(entry_date: EntryDate, user: CurrentUser, db: DbSession) -> None:
-    entry_service.remove(db, user.id, entry_date)
+@router.get("/{entry_id}")
+def get_entry(entry_id: UUID, user: CurrentUser, db: DbSession) -> EntryResponse:
+    return entry_service.get(db, user.id, entry_id)
+
+
+@router.patch("/{entry_id}", responses={409: {"model": ConflictResponse}})
+def update_entry(
+    entry_id: UUID, data: EntryUpdate, user: CurrentUser, db: DbSession
+) -> EntryResponse:
+    return entry_service.update(db, user.id, entry_id, data)
+
+
+@router.delete("/{entry_id}", status_code=204)
+def delete_entry(entry_id: UUID, user: CurrentUser, db: DbSession) -> None:
+    entry_service.remove(db, user.id, entry_id)
+
+
+@router.put("/{entry_id}/heart")
+def add_heart(entry_id: UUID, user: CurrentUser, db: DbSession) -> Hearts:
+    return entry_service.set_heart(db, user.id, entry_id, on=True)
+
+
+@router.delete("/{entry_id}/heart")
+def remove_heart(entry_id: UUID, user: CurrentUser, db: DbSession) -> Hearts:
+    return entry_service.set_heart(db, user.id, entry_id, on=False)
+
+
+@router.get("/{entry_id}/photo", response_class=FileResponse)
+def get_photo(
+    entry_id: UUID, user: CurrentUser, db: DbSession, if_none_match: IfNoneMatch = None
+) -> Response:
+    return _photo_response(entry_service.photo_name(db, user.id, entry_id), if_none_match)
+
+
+@router.put("/{entry_id}/photo")
+def set_photo(
+    entry_id: UUID, file: UploadFile, user: CurrentUser, db: DbSession
+) -> EntryResponse:
+    return entry_service.set_photo(db, user.id, entry_id, file.file, file.size)
+
+
+@router.delete("/{entry_id}/photo")
+def remove_photo(entry_id: UUID, user: CurrentUser, db: DbSession) -> EntryResponse:
+    return entry_service.remove_photo(db, user.id, entry_id)
+
+
+@archive_router.get("")
+def list_archive(
+    user: CurrentUser, db: DbSession, page: Page = 1, size: Size = 20
+) -> ArchiveResponse:
+    items, total = archive_service.list_entries(db, user.id, page, size)
+    return ArchiveResponse(items=items, page=page, size=size, total=total)
+
+
+@archive_router.get("/{entry_id}/photo", response_class=FileResponse)
+def get_archive_photo(
+    entry_id: UUID, user: CurrentUser, db: DbSession, if_none_match: IfNoneMatch = None
+) -> Response:
+    return _photo_response(archive_service.photo_name(db, user.id, entry_id), if_none_match)
+
+
+@archive_router.delete("/{entry_id}", status_code=204)
+def delete_archive(entry_id: UUID, user: CurrentUser, db: DbSession) -> None:
+    archive_service.remove(db, user.id, entry_id)

@@ -8,7 +8,7 @@ from app.database import utcnow
 from app.errors import AppError
 from app.models import User, UserSession
 from app.schemas.auth import LoginRequest, SignupRequest
-from app.security import hash_password, hash_token, new_session_token, verify_password
+from app.security import hash_password, hash_token, new_token, verify_password
 
 SESSION_LIFETIME = timedelta(days=30)
 
@@ -19,7 +19,7 @@ def _email_taken() -> AppError:
 
 def _add_session(db: Session, user_id: int) -> str:
     """세션을 추가하고 원본 토큰을 돌려준다. DB에는 해시만 남는다."""
-    token = new_session_token()
+    token = new_token()
     db.add(
         UserSession(
             user_id=user_id,

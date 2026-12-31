@@ -2,15 +2,14 @@ import unicodedata
 
 import pytest
 
+from tests.conftest import write as write_entry
+
 
 @pytest.fixture
 def write(alice):
     def _write(*contents):
         for day, content in enumerate(contents, start=1):
-            response = alice.put(
-                f"/api/entries/2026-12-{day:02}", json={"mood": "good", "content": content}
-            )
-            assert response.status_code == 201
+            write_entry(alice, entry_date=f"2026-12-{day:02}", content=content)
 
     return _write
 
@@ -63,6 +62,14 @@ def test_search_matches_decomposed_hangul(write, find):
 def test_search_ignores_case(write, find):
     write("Python 공부")
     assert find("python") == ["Python 공부"]
+
+
+def test_search_covers_titles_and_both_authors(couple, find):
+    alice, bob = couple
+    write_entry(alice, entry_date="2026-12-01", title="바다 여행", content="본문")
+    write_entry(bob, entry_date="2026-12-02", content="바다가 좋았다")
+    write_entry(bob, entry_date="2026-12-03", title="산")
+    assert find("바다") == ["바다가 좋았다", "본문"]
 
 
 def test_search_pagination(alice, write):

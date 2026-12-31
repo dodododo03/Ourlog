@@ -1,147 +1,281 @@
-"""일기 로직. 모든 쿼리에 user_id 조건을 건다."""
+"""커플 일기. 모든 쿼리를 내가 속한 공간의 couple_id로 거른다."""
 
-from collections.abc import Sequence
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
+from typing import BinaryIO
+from uuid import UUID
 
-from sqlalchemy import Row, delete, func, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import Row, Select, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import utcnow
 from app.errors import AppError
-from app.models import Entry, User
-from app.schemas.entry import EntryResponse, EntryWrite
+from app.models import Entry, Reaction, User
+from app.schemas.couple import Member
+from app.schemas.entry import (
+    EntryCreate,
+    EntryResponse,
+    EntryUpdate,
+    Hearts,
+    MonthItem,
+    Photo,
+)
+from app.services import photo as photo_service
+from app.services.couple import locked_couple, require_couple_id
 
-MIN_DATE = date(1900, 1, 1)
+NEWEST_FIRST = (Entry.entry_date.desc(), Entry.created_at.desc(), Entry.id)
 
 
-def _find(db: Session, user_id: int, entry_date: date) -> Entry | None:
-    return db.scalar(
-        select(Entry).where(Entry.user_id == user_id, Entry.entry_date == entry_date)
+def not_found() -> AppError:
+    return AppError(404, "ENTRY_NOT_FOUND", "일기를 찾을 수 없습니다.")
+
+
+def photo_not_found() -> AppError:
+    return AppError(404, "PHOTO_NOT_FOUND", "사진이 없습니다.")
+
+
+def to_photo(entry: Entry, base: str) -> Photo | None:
+    if entry.photo_path is None:
+        return None
+    # 사진을 바꾸면 주소도 달라져 브라우저가 옛 사진을 보여주지 않는다.
+    return Photo(
+        url=f"{base}/{entry.id}/photo?v={entry.photo_path[:8]}",
+        width=entry.photo_width,
+        height=entry.photo_height,
     )
 
 
-def _lock_user(db: Session, user_id: int) -> None:
-    """한 사용자의 일기 쓰기를 차례대로 처리한다. 다른 사용자는 기다리지 않는다.
-
-    같은 날짜의 생성과 삭제가 겹치면 InnoDB 인덱스 잠금끼리 교착이 생길 수 있어서,
-    모든 쓰기가 같은 행을 먼저 잠그게 한다. 잠금은 commit이나 rollback 때 풀린다.
-    """
-    db.execute(select(User.id).where(User.id == user_id).with_for_update())
-
-
-def _not_found() -> AppError:
-    return AppError(404, "ENTRY_NOT_FOUND", "이 날짜의 일기가 없습니다.")
-
-
-def _conflict(db: Session, user_id: int, entry_date: date) -> AppError:
-    current = _find(db, user_id, entry_date)
-    body = EntryResponse.model_validate(current).model_dump(mode="json") if current else None
-    db.rollback()  # 응답을 보내는 동안 잠금을 쥐고 있지 않게 바로 푼다.
-    message = (
-        "다른 곳에서 먼저 저장된 일기가 있습니다."
-        if body
-        else "다른 곳에서 삭제된 일기입니다."
+def _select_entries(couple_id: int, user_id: int) -> Select:
+    """일기와 함께 작성자 이름, 하트 수, 내가 하트를 눌렀는지를 한 번에 가져온다."""
+    count = (
+        select(func.count())
+        .select_from(Reaction)
+        .where(Reaction.entry_id == Entry.id)
+        .correlate(Entry)
+        .scalar_subquery()
     )
-    return AppError(409, "VERSION_CONFLICT", message, extra={"current": body})
+    by_me = exists().where(Reaction.entry_id == Entry.id, Reaction.user_id == user_id)
+    return (
+        select(Entry, User.nickname, count.label("hearts"), by_me.label("by_me"))
+        .join(User, User.id == Entry.author_id)
+        .where(Entry.couple_id == couple_id)
+    )
 
 
-def list_month(db: Session, user_id: int, month: str) -> Sequence[Row]:
+def _to_response(row: Row, user_id: int) -> EntryResponse:
+    entry: Entry = row.Entry
+    return EntryResponse(
+        id=entry.id,
+        entry_date=entry.entry_date,
+        mood=entry.mood,
+        title=entry.title,
+        content=entry.content,
+        photo=to_photo(entry, "/api/entries"),
+        author=Member(nickname=row.nickname, is_me=entry.author_id == user_id),
+        hearts=Hearts(count=row.hearts, by_me=row.by_me),
+        version=entry.version,
+        created_at=entry.created_at,
+        updated_at=entry.updated_at,
+    )
+
+
+def _load(db: Session, couple_id: int, user_id: int, entry_id: UUID) -> EntryResponse:
+    row = db.execute(
+        _select_entries(couple_id, user_id).where(Entry.id == entry_id)
+    ).one_or_none()
+    if row is None:
+        raise not_found()
+    return _to_response(row, user_id)
+
+
+def list_month(db: Session, user_id: int, month: str) -> list[MonthItem]:
+    couple_id = require_couple_id(db, user_id)
     first = date.fromisoformat(f"{month}-01")
     next_first = (first + timedelta(days=31)).replace(day=1)
     # 달력에는 본문이 필요 없으므로 있는지만 가져온다.
-    return db.execute(
-        select(Entry.entry_date, Entry.mood, Entry.content.is_not(None).label("has_content"))
+    rows = db.execute(
+        select(
+            Entry.id,
+            Entry.entry_date,
+            Entry.mood,
+            Entry.title,
+            Entry.author_id,
+            Entry.content.is_not(None).label("has_content"),
+            Entry.photo_path.is_not(None).label("has_photo"),
+            User.nickname,
+        )
+        .join(User, User.id == Entry.author_id)
         .where(
-            Entry.user_id == user_id,
+            Entry.couple_id == couple_id,
             Entry.entry_date >= first,
             Entry.entry_date < next_first,
         )
-        .order_by(Entry.entry_date)
-    ).all()
+        .order_by(Entry.entry_date, Entry.created_at, Entry.id)
+    )
+    return [
+        MonthItem(
+            id=row.id,
+            entry_date=row.entry_date,
+            mood=row.mood,
+            title=row.title,
+            has_content=row.has_content,
+            has_photo=row.has_photo,
+            author=Member(nickname=row.nickname, is_me=row.author_id == user_id),
+        )
+        for row in rows
+    ]
+
+
+def list_recent(db: Session, user_id: int, limit: int) -> list[EntryResponse]:
+    couple_id = require_couple_id(db, user_id)
+    rows = db.execute(
+        _select_entries(couple_id, user_id).order_by(*NEWEST_FIRST).limit(limit)
+    )
+    return [_to_response(row, user_id) for row in rows]
 
 
 def search(
     db: Session, user_id: int, q: str, page: int, size: int
-) -> tuple[Sequence[Entry], int]:
+) -> tuple[list[EntryResponse], int]:
+    couple_id = require_couple_id(db, user_id)
     # autoescape가 검색어의 %와 _를 이스케이프한다.
-    conditions = (Entry.user_id == user_id, Entry.content.contains(q, autoescape=True))
-    total = db.scalar(select(func.count()).select_from(Entry).where(*conditions))
-    items = db.scalars(
-        select(Entry)
-        .where(*conditions)
-        .order_by(Entry.entry_date.desc())
+    matches = or_(
+        Entry.title.contains(q, autoescape=True), Entry.content.contains(q, autoescape=True)
+    )
+    total = db.scalar(
+        select(func.count()).select_from(Entry).where(Entry.couple_id == couple_id, matches)
+    )
+    rows = db.execute(
+        _select_entries(couple_id, user_id)
+        .where(matches)
+        .order_by(*NEWEST_FIRST)
         .limit(size)
         .offset((page - 1) * size)
-    ).all()
-    return items, total
+    )
+    return [_to_response(row, user_id) for row in rows], total
 
 
-def get(db: Session, user_id: int, entry_date: date) -> Entry:
-    entry = _find(db, user_id, entry_date)
-    if entry is None:
-        raise _not_found()
-    return entry
+def get(db: Session, user_id: int, entry_id: UUID) -> EntryResponse:
+    return _load(db, require_couple_id(db, user_id), user_id, entry_id)
 
 
-def save(
-    db: Session, user_id: int, entry_date: date, data: EntryWrite
-) -> tuple[Entry, bool]:
+def create(db: Session, user_id: int, data: EntryCreate) -> tuple[EntryResponse, bool]:
     """저장한 일기와 새로 만들었는지 여부를 돌려준다."""
-    # 가장 빠른 시간대(UTC+14)의 오늘은 UTC로 내일일 수 있다.
-    latest = datetime.now(UTC).date() + timedelta(days=1)
-    if not MIN_DATE <= entry_date <= latest:
-        raise AppError(422, "INVALID_ENTRY_DATE", "일기를 쓸 수 없는 날짜입니다.")
-    _lock_user(db, user_id)
-    if data.version is None:
-        return _create(db, user_id, entry_date, data), True
-    return _update(db, user_id, entry_date, data), False
-
-
-def _create(db: Session, user_id: int, entry_date: date, data: EntryWrite) -> Entry:
-    if _find(db, user_id, entry_date) is not None:
-        raise _conflict(db, user_id, entry_date)
-    entry = Entry(
-        user_id=user_id, entry_date=entry_date, mood=data.mood.value, content=data.content
-    )
-    db.add(entry)
-    try:
-        db.commit()
-    except IntegrityError:
-        # 잠금 덕분에 보통은 오지 않지만, 하루 하나는 UNIQUE가 최종 보장한다.
-        db.rollback()
-        raise _conflict(db, user_id, entry_date) from None
-    return entry
-
-
-def _update(db: Session, user_id: int, entry_date: date, data: EntryWrite) -> Entry:
-    values = {"mood": data.mood.value, "version": Entry.version + 1, "updated_at": utcnow()}
-    if "content" in data.model_fields_set:
-        values["content"] = data.content
-    # 버전 확인과 수정을 한 문장으로 해서 그 사이에 다른 요청이 끼어들지 못하게 한다.
-    result = db.execute(
-        update(Entry)
-        .where(
-            Entry.user_id == user_id,
-            Entry.entry_date == entry_date,
-            Entry.version == data.version,
+    with locked_couple(db, user_id) as couple_id:
+        entry = db.scalar(
+            select(Entry).where(
+                Entry.author_id == user_id, Entry.request_id == data.request_id
+            )
         )
-        .values(**values)
-        .execution_options(synchronize_session=False)
+        if entry is None:
+            entry = Entry(couple_id=couple_id, author_id=user_id, **data.model_dump())
+            db.add(entry)
+            db.flush()
+            return _load(db, couple_id, user_id, entry.id), True
+        # 응답을 못 받아 다시 보낸 요청이다. 내용이 달라졌으면 조용히 버리지 않고 알린다.
+        current = _load(db, couple_id, user_id, entry.id) if entry.couple_id == couple_id else None
+        fields = ("entry_date", "mood", "title", "content")
+        if current and all(getattr(current, f) == getattr(data, f) for f in fields):
+            return current, False
+        raise AppError(
+            409,
+            "REQUEST_ID_REUSED",
+            "이미 저장된 일기입니다. 바뀐 내용은 수정으로 저장해 주세요.",
+            extra={"current": current.model_dump(mode="json") if current else None},
+        )
+
+
+def _find(db: Session, couple_id: int, entry_id: UUID) -> Entry:
+    entry = db.scalar(
+        select(Entry)
+        .where(Entry.id == entry_id, Entry.couple_id == couple_id)
+        .execution_options(populate_existing=True)
     )
-    if result.rowcount == 0:
-        raise _conflict(db, user_id, entry_date)
-    # 커밋 전에는 행이 잠겨 있어 방금 저장한 내용이 그대로 읽힌다.
-    entry = _find(db, user_id, entry_date)
-    db.commit()
+    if entry is None:
+        raise not_found()
     return entry
 
 
-def remove(db: Session, user_id: int, entry_date: date) -> None:
-    _lock_user(db, user_id)
-    result = db.execute(
-        delete(Entry).where(Entry.user_id == user_id, Entry.entry_date == entry_date)
-    )
-    db.commit()
-    if result.rowcount == 0:
-        raise _not_found()
+def _find_mine(db: Session, couple_id: int, user_id: int, entry_id: UUID) -> Entry:
+    entry = _find(db, couple_id, entry_id)
+    if entry.author_id != user_id:
+        raise AppError(403, "NOT_AUTHOR", "작성한 사람만 바꿀 수 있습니다.")
+    return entry
+
+
+def update(db: Session, user_id: int, entry_id: UUID, data: EntryUpdate) -> EntryResponse:
+    with locked_couple(db, user_id) as couple_id:
+        entry = _find_mine(db, couple_id, user_id, entry_id)
+        # 공간을 잠근 상태라 버전을 확인한 뒤 저장할 때까지 다른 요청이 끼어들지 못한다.
+        if entry.version != data.version:
+            raise AppError(
+                409,
+                "VERSION_CONFLICT",
+                "다른 곳에서 먼저 수정된 일기입니다.",
+                extra={
+                    "current": _load(db, couple_id, user_id, entry_id).model_dump(mode="json")
+                },
+            )
+        for field, value in data.model_dump(exclude_unset=True, exclude={"version"}).items():
+            setattr(entry, field, value)
+        entry.version += 1
+        entry.updated_at = utcnow()
+        db.flush()
+        return _load(db, couple_id, user_id, entry_id)
+
+
+def remove(db: Session, user_id: int, entry_id: UUID) -> None:
+    with locked_couple(db, user_id) as couple_id:
+        entry = _find_mine(db, couple_id, user_id, entry_id)
+        photo = entry.photo_path
+        db.delete(entry)
+    photo_service.remove(photo)
+
+
+def set_heart(db: Session, user_id: int, entry_id: UUID, on: bool) -> Hearts:
+    with locked_couple(db, user_id) as couple_id:
+        _find(db, couple_id, entry_id)
+        mine = (Reaction.entry_id == entry_id, Reaction.user_id == user_id)
+        if not on:
+            db.execute(delete(Reaction).where(*mine))
+        elif db.scalar(select(Reaction.id).where(*mine)) is None:
+            db.add(Reaction(entry_id=entry_id, user_id=user_id))
+            db.flush()
+        return _load(db, couple_id, user_id, entry_id).hearts
+
+
+def set_photo(
+    db: Session, user_id: int, entry_id: UUID, file: BinaryIO, size: int | None
+) -> EntryResponse:
+    # 오래 걸리는 변환은 잠금 밖에서 하고, 권한은 변환 전과 저장할 때 두 번 확인한다.
+    _find_mine(db, require_couple_id(db, user_id), user_id, entry_id)
+    db.rollback()
+    stored = photo_service.store(file, size)
+    try:
+        return _replace_photo(db, user_id, entry_id, stored)
+    except BaseException:
+        photo_service.remove(stored.name)
+        raise
+
+
+def remove_photo(db: Session, user_id: int, entry_id: UUID) -> EntryResponse:
+    return _replace_photo(db, user_id, entry_id, None)
+
+
+def _replace_photo(
+    db: Session, user_id: int, entry_id: UUID, stored: photo_service.StoredPhoto | None
+) -> EntryResponse:
+    with locked_couple(db, user_id) as couple_id:
+        entry = _find_mine(db, couple_id, user_id, entry_id)
+        old = entry.photo_path
+        entry.photo_path, entry.photo_width, entry.photo_height = stored or (None, None, None)
+        db.flush()
+        response = _load(db, couple_id, user_id, entry_id)
+    photo_service.remove(old)  # 커밋한 뒤에 지워야 롤백돼도 사진이 남는다.
+    return response
+
+
+def photo_name(db: Session, user_id: int, entry_id: UUID) -> str:
+    entry = _find(db, require_couple_id(db, user_id), entry_id)
+    if entry.photo_path is None:
+        raise photo_not_found()
+    return entry.photo_path

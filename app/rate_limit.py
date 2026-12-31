@@ -56,3 +56,6 @@ class RateLimiter:
 login_by_ip = RateLimiter(limit=20, window=5 * 60)
 login_by_ip_email = RateLimiter(limit=5, window=5 * 60)
 signup_by_ip = RateLimiter(limit=5, window=60 * 60)
+invite_by_ip = RateLimiter(limit=30, window=5 * 60)
+
+ALL = (login_by_ip, login_by_ip_email, signup_by_ip, invite_by_ip)

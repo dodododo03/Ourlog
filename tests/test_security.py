@@ -6,7 +6,8 @@ from pydantic import ValidationError
 from app import rate_limit
 from app.config import Settings
 from app.main import HideQueryString
-from tests.test_auth import LOGIN, USER, code
+from tests.helpers import code
+from tests.test_auth import LOGIN, USER
 
 
 @pytest.mark.parametrize(
@@ -104,8 +105,13 @@ def test_access_log_hides_query_string():
 
 def test_root_db_user_is_rejected():
     with pytest.raises(ValidationError) as error:
-        Settings(db_user="root", db_password="hunter2-secret", db_name="diary")
+        Settings(db_user="root", db_password="hunter2-secret", db_name="diary", photo_dir="C:/x")
     assert "hunter2-secret" not in str(error.value)
+
+
+def test_photo_dir_must_be_absolute():
+    with pytest.raises(ValidationError):
+        Settings(db_user="u", db_password="p", db_name="diary", photo_dir="photos")
 
 
 def test_unknown_path_uses_common_error_format(client):

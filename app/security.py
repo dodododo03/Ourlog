@@ -3,7 +3,7 @@ import secrets
 
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import VerifyMismatchError
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.errors import error_response
 
@@ -25,7 +25,7 @@ def verify_password(password_hash: str | None, password: str) -> bool:
     return password_hash is not None
 
 
-def new_session_token() -> str:
+def new_token() -> str:
     return secrets.token_urlsafe(32)  # 256비트
 
 
@@ -52,3 +52,54 @@ class OriginCheckMiddleware:
                 await response(scope, receive, send)
                 return
         await self.app(scope, receive, send)
+
+
+class BodyLimitMiddleware:
+    """너무 큰 요청을 다 읽기 전에 413으로 끊는다."""
+
+    JSON_LIMIT = 256 * 1024
+    PHOTO_LIMIT = 10 * 1024 * 1024 + 64 * 1024  # 사진 10MB + multipart 구분자
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        is_photo = scope["path"].endswith("/photo")
+        limit = self.PHOTO_LIMIT if is_photo else self.JSON_LIMIT
+        too_large = (
+            error_response(413, "PHOTO_TOO_LARGE", "사진은 10MB까지 올릴 수 있습니다.")
+            if is_photo
+            else error_response(413, "BODY_TOO_LARGE", "요청이 너무 큽니다.")
+        )
+        declared = dict(scope["headers"]).get(b"content-length", b"0")
+        if declared.isdigit() and int(declared) > limit:
+            await too_large(scope, receive, send)
+            return
+
+        # 길이를 알리지 않고 나눠 보내는 요청은 읽으면서 센다.
+        received = 0
+        started = False
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            return {"type": "http.disconnect"} if received > limit else message
+
+        async def limited_send(message: Message) -> None:
+            nonlocal started
+            if received > limit and not started:
+                return  # 앱이 만든 응답 대신 아래에서 413을 보낸다.
+            started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, limited_send)
+        except Exception:
+            if received <= limit or started:
+                raise
+        if received > limit and not started:
+            await too_large(scope, receive, send)

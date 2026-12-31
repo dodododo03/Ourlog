@@ -10,13 +10,10 @@ from app.dependencies import SESSION_COOKIE
 from app.models import User, UserSession
 from app.security import hash_token
 from app.services import auth as auth_service
+from tests.helpers import code
 
 USER = {"email": "dana@example.com", "password": "password-123", "nickname": "다나"}
 LOGIN = {"email": USER["email"], "password": USER["password"]}
-
-
-def code(response) -> str:
-    return response.json()["error"]["code"]
 
 
 def test_signup_logs_in(client):

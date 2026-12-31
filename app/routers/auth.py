@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Response
 
 from app import rate_limit
 from app.config import get_settings
-from app.dependencies import SESSION_COOKIE, CurrentUser, DbSession, SessionToken
+from app.dependencies import SESSION_COOKIE, ClientIp, CurrentUser, DbSession, SessionToken
 from app.models import User
 from app.schemas.auth import LoginRequest, SignupRequest, UserResponse
 from app.services import auth as auth_service
@@ -29,21 +29,16 @@ def _set_session_cookie(response: Response, token: str) -> None:
     )
 
 
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
 @router.post("/signup", status_code=201, response_model=UserResponse)
-def signup(data: SignupRequest, request: Request, response: Response, db: DbSession) -> User:
-    rate_limit.signup_by_ip.hit(_client_ip(request))
+def signup(data: SignupRequest, ip: ClientIp, response: Response, db: DbSession) -> User:
+    rate_limit.signup_by_ip.hit(ip)
     user, token = auth_service.signup(db, data)
     _set_session_cookie(response, token)
     return user
 
 
 @router.post("/login", response_model=UserResponse)
-def login(data: LoginRequest, request: Request, response: Response, db: DbSession) -> User:
-    ip = _client_ip(request)
+def login(data: LoginRequest, ip: ClientIp, response: Response, db: DbSession) -> User:
     key = f"{ip}|{data.email}"
     rate_limit.login_by_ip.hit(ip)
     rate_limit.login_by_ip_email.hit(key)

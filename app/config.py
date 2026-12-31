@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,12 +21,21 @@ class Settings(BaseSettings):
     app_origin: str = "http://localhost:8000"
     cors_origins: str = ""  # 쉼표로 구분
     cookie_secure: bool = True
+    photo_dir: Path
 
     @field_validator("db_user")
     @classmethod
     def reject_root(cls, value: str) -> str:
         if value.strip().lower() == "root":
             raise ValueError("앱에서 root 계정을 쓸 수 없습니다. 전용 계정을 만들어 주세요.")
+        return value
+
+    @field_validator("photo_dir")
+    @classmethod
+    def require_absolute(cls, value: Path) -> Path:
+        # 상대 경로는 서버를 켠 위치에 따라 달라져 사진을 잃어버린 것처럼 보일 수 있다.
+        if not value.is_absolute():
+            raise ValueError("PHOTO_DIR은 절대 경로여야 합니다.")
         return value
 
     @field_validator("app_origin", "cors_origins")
@@ -47,7 +57,7 @@ class Settings(BaseSettings):
     @property
     def database_url(self) -> URL:
         return URL.create(
-            "mysql+pymysql",
+            "mariadb+pymysql",
             username=self.db_user,
             password=self.db_password.get_secret_value(),
             host=self.db_host,

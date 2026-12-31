@@ -1,5 +1,15 @@
-from app.models.entry import Entry, Mood
+from app.models.couple import Couple, CoupleInvite, CoupleMember
+from app.models.entry import Entry, Mood, Reaction
 from app.models.session import UserSession
 from app.models.user import User
 
-__all__ = ["Entry", "Mood", "User", "UserSession"]
+__all__ = [
+    "Couple",
+    "CoupleInvite",
+    "CoupleMember",
+    "Entry",
+    "Mood",
+    "Reaction",
+    "User",
+    "UserSession",
+]

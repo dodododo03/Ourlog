@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Cookie, Depends
+from fastapi import Cookie, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -12,6 +12,13 @@ SESSION_COOKIE = "diary_session"
 
 DbSession = Annotated[Session, Depends(get_db)]
 SessionToken = Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)]
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+ClientIp = Annotated[str, Depends(_client_ip)]
 
 
 def get_current_user(db: DbSession, token: SessionToken = None) -> User:

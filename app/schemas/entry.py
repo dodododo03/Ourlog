@@ -1,51 +1,78 @@
-import re
 from datetime import date
 from typing import Annotated
+from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.models import Mood
-from app.schemas.common import UtcDatetime, nfc
+from app.schemas.common import PastDate, UtcDatetime, nfc
+from app.schemas.couple import Member
+
+_Title = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True),
+    AfterValidator(nfc),
+    Field(max_length=60),
+]
+_Content = Annotated[str, AfterValidator(nfc), Field(max_length=2_000)]
+_blank_to_none = AfterValidator(lambda v: v if v and v.strip() else None)
+Title = Annotated[_Title | None, _blank_to_none]
+Content = Annotated[_Content | None, _blank_to_none]
 
 
-def _require_iso_date(value: object) -> object:
-    # Pydantic은 "1767225600" 같은 숫자도 날짜로 받으므로 형식을 먼저 확인한다.
-    if isinstance(value, str) and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-        raise ValueError("YYYY-MM-DD 형식이어야 합니다.")
-    return value
-
-
-EntryDate = Annotated[date, BeforeValidator(_require_iso_date)]
-Content = Annotated[str, AfterValidator(nfc), Field(max_length=10_000)]
-
-
-class EntryWrite(BaseModel):
+class EntryCreate(BaseModel):
+    # 저장 버튼을 누를 때 클라이언트가 만드는 UUID. 다시 보낼 때는 같은 값을 쓴다.
+    request_id: UUID
+    entry_date: PastDate
     mood: Mood
-    # 생략하면 기존 본문을 유지하고, null이나 공백뿐인 값이면 지운다.
-    content: Annotated[
-        Content | None, AfterValidator(lambda v: v if v and v.strip() else None)
-    ] = None
-    # 마지막으로 받은 버전. 새 일기면 보내지 않는다.
-    version: Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)] | None = None
+    title: Title = None
+    content: Content = None
+
+
+class EntryUpdate(BaseModel):
+    """생략한 필드는 그대로 둔다. title과 content는 null로 지울 수 있다."""
+
+    version: Annotated[int, Field(strict=True, ge=1)]
+    # 기본값은 "생략됨"을 뜻할 뿐이고, null을 직접 보내면 422다.
+    entry_date: PastDate = Field(default=None)
+    mood: Mood = Field(default=None)
+    title: Title = None
+    content: Content = None
+
+
+class Photo(BaseModel):
+    url: str
+    width: int
+    height: int
+
+
+class Hearts(BaseModel):
+    count: int
+    by_me: bool
 
 
 class EntryResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+    id: UUID
     entry_date: date
     mood: Mood
+    title: str | None
     content: str | None
+    photo: Photo | None
+    author: Member
+    hearts: Hearts
     version: int
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
 
 class MonthItem(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+    id: UUID
     entry_date: date
     mood: Mood
+    title: str | None
     has_content: bool
+    has_photo: bool
+    author: Member
 
 
 class MonthResponse(BaseModel):
@@ -53,8 +80,29 @@ class MonthResponse(BaseModel):
     items: list[MonthItem]
 
 
+class RecentResponse(BaseModel):
+    items: list[EntryResponse]
+
+
 class SearchResponse(BaseModel):
     items: list[EntryResponse]
+    page: int
+    size: int
+    total: int
+
+
+class ArchivedEntry(BaseModel):
+    id: UUID
+    entry_date: date
+    mood: Mood
+    title: str | None
+    content: str | None
+    photo: Photo | None
+    created_at: UtcDatetime
+
+
+class ArchiveResponse(BaseModel):
+    items: list[ArchivedEntry]
     page: int
     size: int
     total: int
