@@ -7,7 +7,11 @@ from app import frontend
 from app.config import get_settings
 from app.errors import register_error_handlers
 from app.routers import auth, couple, entries
-from app.security import BodyLimitMiddleware, OriginCheckMiddleware
+from app.security import (
+    BodyLimitMiddleware,
+    LocalhostRedirectMiddleware,
+    OriginCheckMiddleware,
+)
 
 
 class HideQueryString(logging.Filter):
@@ -39,6 +43,8 @@ app.add_middleware(
     allow_headers=["Content-Type"],
     expose_headers=["Retry-After"],
 )
+
+app.add_middleware(LocalhostRedirectMiddleware, app_origin=settings.app_origin)
 
 app.include_router(auth.router)
 app.include_router(couple.router)

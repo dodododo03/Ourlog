@@ -38,7 +38,7 @@ Python 3.12 이상과 MariaDB 12.3이 필요하다. 명령은 모두 이 폴더�
    .venv\Scripts\python -m uvicorn app.main:app --reload
    ```
 
-http://localhost:8000 을 열면 화면이, http://localhost:8000/docs 를 열면 API를 눌러 볼 수 있는 문서가 나온다. 아직 화면을 빌드하지 않았다면 첫 주소도 문서로 이동한다. 다음부터는 마지막 명령만 실행하면 된다. 끄려면 Ctrl+C를 누른다.
+http://localhost:8000 을 열면 화면이, http://localhost:8000/docs 를 열면 API를 눌러 볼 수 있는 문서가 나온다. 서버가 안내하는 `127.0.0.1:8000`으로 열어도 `localhost`로 이동한다. 아직 화면을 빌드하지 않았다면 첫 주소도 문서로 이동한다. 다음부터는 마지막 명령만 실행하면 된다. 끄려면 Ctrl+C를 누른다.
 
 ## 화면
 

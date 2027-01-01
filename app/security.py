@@ -3,6 +3,7 @@ import secrets
 
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import VerifyMismatchError
+from starlette.responses import RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.errors import error_response
@@ -51,6 +52,35 @@ class OriginCheckMiddleware:
                 )
                 await response(scope, receive, send)
                 return
+        await self.app(scope, receive, send)
+
+
+class LocalhostRedirectMiddleware:
+    """로컬 개발에서 127.0.0.1로 연 화면을 localhost로 보낸다.
+
+    uvicorn이 127.0.0.1 주소를 안내하지만, 그 주소로 열면 Origin이 달라 가입과 저장이 막힌다.
+    APP_ORIGIN이 localhost가 아닌 운영에서는 아무 일도 하지 않는다.
+    """
+
+    def __init__(self, app: ASGIApp, app_origin: str):
+        self.app = app
+        self.app_origin = app_origin
+        host = app_origin.partition("://")[2]
+        name, colon, port = host.partition(":")
+        self.alias = f"127.0.0.1{colon}{port}".encode() if name == "localhost" else None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            self.alias
+            and scope["type"] == "http"
+            and scope["method"] in ("GET", "HEAD")
+            and not scope["path"].startswith("/api/")
+            and dict(scope["headers"]).get(b"host") == self.alias
+        ):
+            query = scope["query_string"].decode("latin-1")
+            url = self.app_origin + scope["path"] + (f"?{query}" if query else "")
+            await RedirectResponse(url)(scope, receive, send)
+            return
         await self.app(scope, receive, send)
 
 
