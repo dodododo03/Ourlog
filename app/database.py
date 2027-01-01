@@ -1,37 +1,53 @@
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
-from sqlalchemy import create_engine
+import psycopg
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
 
 engine = create_engine(
-    get_settings().database_url,
-    # 충돌 후 다시 읽을 때 최신 값이 보여야 하므로 기본값 REPEATABLE READ를 쓰지 않는다.
+    get_settings().app_db_url,
+    # 충돌 후 다시 읽을 때 최신 값이 보여야 한다.
     isolation_level="READ COMMITTED",
+    # Neon은 5분 쉬면 잠들면서 연결을 끊는다. 쓰기 전에 살아 있는지 보고, 오래된 연결은 버린다.
     pool_pre_ping=True,
-    pool_recycle=1800,
+    pool_recycle=240,
+    pool_size=5,
+    max_overflow=5,
+    pool_timeout=10,
     # DB 에러 로그에 일기 본문이나 해시 같은 바인딩 값이 찍히지 않게 한다.
     hide_parameters=True,
+    connect_args={
+        "connect_timeout": 8,
+        # pooled 주소는 쿼리마다 실제 연결이 바뀔 수 있어 준비된 문장을 남기지 않는다.
+        "prepare_threshold": None,
+    },
 )
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
+
+
+@event.listens_for(engine, "do_connect")
+def connect_with_retry(dialect, record, args, params):
+    """잠든 DB가 깨어나는 동안 첫 연결이 실패할 수 있어 한 번 더 시도한다.
+
+    연결할 때만 다시 시도하므로 쓰기가 두 번 실행되지 않는다.
+    """
+    try:
+        return dialect.connect(*args, **params)
+    except psycopg.OperationalError:
+        time.sleep(1)
+        return dialect.connect(*args, **params)
 
 
 class Base(DeclarativeBase):
     pass
 
 
-# 모든 테이블 공통 옵션
-TABLE_OPTIONS = {
-    "mysql_engine": "InnoDB",
-    "mysql_charset": "utf8mb4",
-    "mysql_collate": "utf8mb4_uca1400_ai_ci",
-}
-
-
 def utcnow() -> datetime:
-    """DATETIME 컬럼에는 시간대가 없으므로 UTC 값을 시간대 표시 없이 저장한다."""
+    """시각 컬럼에는 시간대가 없으므로 UTC 값을 시간대 표시 없이 저장한다."""
     return datetime.now(UTC).replace(tzinfo=None)
 
 

@@ -4,9 +4,10 @@ import { toast } from "sonner";
 import { Link, useLocation, useSearch } from "wouter";
 import { AppShell, EmptyCard, LoadError, Loading } from "@/components/Shared";
 import { api, createEntry, getEntry, updateEntry, uploadPhoto } from "@/lib/api";
-import { cleanContent, cleanTitle, clearDraft, countChars, dateKey, entryTitle, isDateKey, keepDraft, MAX_CONTENT, MAX_TITLE, moodInfo, MOODS, photoProblem, PHOTO_TYPES, readDraft } from "@/lib/diary";
+import { cleanContent, cleanTitle, clearDraft, countChars, dateKey, entryTitle, isDateKey, keepDraft, MAX_CONTENT, MAX_TITLE, moodInfo, MOODS, readDraft } from "@/lib/diary";
 import { ApiError, errorMessage, hasCode } from "@/lib/errors";
 import { useLoad } from "@/lib/hooks";
+import { PHOTO_ACCEPT, PhotoError, preparePhoto } from "@/lib/photo";
 import { useSession } from "@/lib/session";
 import type { Entry, EntryFields, Mood } from "@/lib/types";
 import { isMissing, MissingEntry } from "./EntryDetail";
@@ -40,6 +41,7 @@ function WriteForm({ initial, date: asked }: { initial: Entry | null; date: stri
   const [mood, setMood] = useState<Mood | null>(draft?.mood ?? initial?.mood ?? null);
   const [file, setFile] = useState<File | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [errors, setErrors] = useState<{ mood?: string; title?: string; content?: string; date?: string }>({});
@@ -61,14 +63,19 @@ function WriteForm({ initial, date: asked }: { initial: Entry | null; date: stri
     if (draft) toast.message("로그인이 끊기기 전에 쓰던 글을 불러왔어요.", { description: "사진은 다시 골라 주세요." });
   }, [draft]);
 
-  function selectImage(event: ChangeEvent<HTMLInputElement>) {
+  async function selectImage(event: ChangeEvent<HTMLInputElement>) {
     const picked = event.target.files?.[0];
     event.target.value = ""; // 같은 파일을 다시 골라도 change가 일어나게 한다.
     if (!picked) return;
-    const problem = photoProblem(picked);
-    if (problem) return void toast.error(problem);
-    setFile(picked);
-    setRemovePhoto(false);
+    setPreparing(true);
+    try {
+      setFile(await preparePhoto(picked));
+      setRemovePhoto(false);
+    } catch (error) {
+      toast.error(error instanceof PhotoError ? error.message : "사진을 준비하지 못했어요. 다른 사진을 골라 주세요.", { duration: 10_000 });
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function clearImage() {
@@ -143,7 +150,7 @@ function WriteForm({ initial, date: asked }: { initial: Entry | null; date: stri
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!conflict && !saving) void save(saved);
+    if (!conflict && !saving && !preparing) void save(saved);
   }
 
   const back = saved ? `/entry/${saved.id}` : "/";
@@ -152,7 +159,7 @@ function WriteForm({ initial, date: asked }: { initial: Entry | null; date: stri
   };
   const titleLength = countChars(title);
   const contentLength = countChars(content);
-  const picker = <input type="file" accept={PHOTO_TYPES.join(",")} disabled={saving} onChange={selectImage} />;
+  const picker = <input type="file" accept={PHOTO_ACCEPT} disabled={saving || preparing} onChange={(event) => void selectImage(event)} />;
 
   return (
     <>
@@ -176,10 +183,10 @@ function WriteForm({ initial, date: asked }: { initial: Entry | null; date: stri
         </section>
         <aside className="write-side-card">
           <div className="write-section-title">오늘의 사진 <small>선택</small></div><p>사진 한 장으로 그날의 분위기를 남겨보세요.</p>
-          {picture ? <><div className="upload-preview"><img src={picture} alt="선택한 기록 사진 미리보기" /><button type="button" disabled={saving} onClick={clearImage} aria-label="사진 제거"><X size={16} /></button></div><label className="upload-again">{picker}다른 사진 고르기</label></>
-            : <label className="upload-zone">{picker}<span className="upload-zone-icon"><ImagePlus size={22} /></span><strong>사진을 선택해 주세요</strong><small>JPG, PNG, WebP · 10MB 이하</small></label>}
+          {picture ? <><div className="upload-preview"><img src={picture} alt="선택한 기록 사진 미리보기" /><button type="button" disabled={saving} onClick={clearImage} aria-label="사진 제거"><X size={16} /></button></div><label className="upload-again">{picker}{preparing ? "사진을 준비하는 중…" : "다른 사진 고르기"}</label></>
+            : <label className="upload-zone">{picker}<span className="upload-zone-icon"><ImagePlus size={22} /></span><strong>{preparing ? "사진을 준비하는 중…" : "사진을 선택해 주세요"}</strong><small>JPG, PNG, WebP, HEIC · 자동으로 줄이고 위치정보를 지워요</small></label>}
           <div className="privacy-hint"><span className="privacy-lock" aria-hidden="true">♡</span><span><strong>우리 둘만의 기록</strong><small>{demo ? "지금은 데모라 이 브라우저에만 저장돼요." : "공간에 함께 있는 두 사람만 볼 수 있어요."}</small></span></div>
-          <div className="write-actions"><button type="submit" className="button button-primary" disabled={saving || conflict !== null}><Check size={17} /> {saving ? "저장하는 중…" : saved ? "수정 내용 저장" : "우리 기록에 저장"}</button><Link href={back} onClick={guard} className="button button-quiet">취소</Link></div>
+          <div className="write-actions"><button type="submit" className="button button-primary" disabled={saving || preparing || conflict !== null}><Check size={17} /> {saving ? "저장하는 중…" : saved ? "수정 내용 저장" : "우리 기록에 저장"}</button><Link href={back} onClick={guard} className="button button-quiet">취소</Link></div>
         </aside>
       </form>
     </>

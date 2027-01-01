@@ -50,5 +50,6 @@ app.include_router(auth.router)
 app.include_router(couple.router)
 app.include_router(entries.router)
 app.include_router(entries.archive_router)
+app.include_router(entries.backup_router)
 
 frontend.install(app)

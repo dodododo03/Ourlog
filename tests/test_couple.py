@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import func, select, update
 
 from app import rate_limit
+from app.database import SessionLocal
 from app.database import utcnow
 from app.models import Couple, CoupleInvite, CoupleMember
 from app.security import hash_token
@@ -113,7 +114,8 @@ def test_concurrent_accept_never_exceeds_two(login_as, db):
     dana = login_as("dana")
     others = [login_as(name) for name in ("p1", "p2", "p3", "p4")]
     for _ in range(8):
-        rate_limit.invite_by_ip.clear()
+        with SessionLocal() as db:
+            rate_limit.invite_by_ip.reset(db, "testclient")
         dana.post("/api/couple", json={})
         token = invite_token(dana)
         responses = run_together(

@@ -1,10 +1,9 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, ForeignKey, Index, UniqueConstraint
-from sqlalchemy.dialects.mysql import BINARY, DATETIME
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, LargeBinary, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.database import TABLE_OPTIONS, Base, utcnow
+from app.database import Base, utcnow
 
 
 class UserSession(Base):
@@ -14,13 +13,12 @@ class UserSession(Base):
     __table_args__ = (
         UniqueConstraint("token_hash", name="uq_sessions_token_hash"),
         Index("ix_sessions_user_id", "user_id"),
-        TABLE_OPTIONS,
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", name="fk_sessions_user_id", ondelete="CASCADE")
     )
-    token_hash: Mapped[bytes] = mapped_column(BINARY(32))
-    expires_at: Mapped[datetime] = mapped_column(DATETIME(fsp=6))
-    created_at: Mapped[datetime] = mapped_column(DATETIME(fsp=6), default=utcnow)
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

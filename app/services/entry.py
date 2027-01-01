@@ -139,7 +139,7 @@ def search(
     couple_id = require_couple_id(db, user_id)
     # autoescape가 검색어의 %와 _를 이스케이프한다.
     matches = or_(
-        Entry.title.contains(q, autoescape=True), Entry.content.contains(q, autoescape=True)
+        Entry.title.icontains(q, autoescape=True), Entry.content.icontains(q, autoescape=True)
     )
     total = db.scalar(
         select(func.count()).select_from(Entry).where(Entry.couple_id == couple_id, matches)
@@ -152,6 +152,16 @@ def search(
         .offset((page - 1) * size)
     )
     return [_to_response(row, user_id) for row in rows], total
+
+
+def list_for_backup(
+    db: Session, user_id: int, after: UUID | None, size: int
+) -> list[EntryResponse]:
+    """공간의 일기를 id 순서로 나눠 준다. 도중에 일기가 늘거나 줄어도 겹치지 않는다."""
+    query = _select_entries(require_couple_id(db, user_id), user_id)
+    if after is not None:
+        query = query.where(Entry.id > after)
+    return [_to_response(row, user_id) for row in db.execute(query.order_by(Entry.id).limit(size))]
 
 
 def get(db: Session, user_id: int, entry_id: UUID) -> EntryResponse:

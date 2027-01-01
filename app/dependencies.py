@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import Cookie, Depends, Request
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.errors import AppError
 from app.models import User
@@ -15,6 +16,9 @@ SessionToken = Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_sch
 
 
 def _client_ip(request: Request) -> str:
+    if get_settings().vercel:
+        # Vercel이 직접 채우는 헤더라 사용자가 꾸며 보낼 수 없다.
+        return request.headers.get("x-vercel-forwarded-for", "unknown").split(",")[0].strip()
     return request.client.host if request.client else "unknown"
 
 

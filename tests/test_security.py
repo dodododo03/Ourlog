@@ -1,12 +1,12 @@
 import logging
 
 import pytest
-from pydantic import ValidationError
+from sqlalchemy import text
 
 from app import rate_limit
-from app.config import Settings
+from app.database import SessionLocal
 from app.main import HideQueryString
-from tests.helpers import code
+from tests.helpers import code, run_together
 from tests.test_auth import LOGIN, USER
 
 
@@ -83,15 +83,59 @@ def test_signup_rate_limit(client):
     assert statuses == [201] * 5 + [429]
 
 
-def test_rate_limit_window_expires(monkeypatch):
-    now = 1000.0
-    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: now)
-    limiter = rate_limit.RateLimiter(limit=1, window=60)
-    limiter.hit("a")
-    with pytest.raises(rate_limit.AppError):
-        limiter.hit("a")
-    now += 61
-    limiter.hit("a")
+@pytest.fixture
+def limiter():
+    return rate_limit.RateLimiter("test", limit=5, window=60)
+
+
+def try_hit(limiter, key="a") -> bool:
+    with SessionLocal() as db:
+        try:
+            limiter.hit(db, key)
+        except rate_limit.AppError:
+            return False
+        return True
+
+
+def test_rate_limit_is_exact_under_concurrency(limiter):
+    assert sum(run_together([lambda: try_hit(limiter)] * 20)) == 5
+    assert try_hit(limiter, "b")  # 다른 사람의 횟수에는 영향이 없다.
+
+
+def test_rate_limit_window_slides(limiter, db):
+    for _ in range(5):
+        assert try_hit(limiter)
+    assert not try_hit(limiter)
+    # 가장 오래된 시도 하나만 1분이 지났다.
+    db.execute(text("UPDATE rate_limits SET hits[1] = hits[1] - interval '61 seconds'"))
+    db.commit()
+    assert try_hit(limiter)
+    assert not try_hit(limiter)
+
+
+def test_old_rate_limits_are_cleaned(limiter, db, monkeypatch):
+    try_hit(limiter, "old")
+    db.execute(text("UPDATE rate_limits SET expires_at = now() - interval '1 second'"))
+    db.commit()
+    monkeypatch.setattr(rate_limit.random, "random", lambda: 0.0)
+    try_hit(limiter, "new")
+    assert db.scalar(text("SELECT count(*) FROM rate_limits")) == 1
+
+
+def test_rate_limit_does_not_store_email_or_ip(client, db):
+    client.post("/api/auth/login", json=LOGIN)
+    saved = db.scalar(text("SELECT string_agg(rate_limits::text, ' ') FROM rate_limits"))
+    assert LOGIN["email"] not in saved and "testclient" not in saved
+
+
+def test_concurrent_logins_stop_at_the_limit(client, make_client):
+    client.post("/api/auth/signup", json=USER)
+    wrong = {**LOGIN, "password": "wrong-password"}
+    clients = [make_client() for _ in range(8)]
+    statuses = run_together(
+        [lambda c=c: c.post("/api/auth/login", json=wrong).status_code for c in clients]
+    )
+    assert sorted(statuses) == [401] * 5 + [429] * 3
 
 
 def test_access_log_hides_query_string():
@@ -101,17 +145,6 @@ def test_access_log_hides_query_string():
     )
     HideQueryString().filter(record)
     assert record.getMessage() == '127.0.0.1:1 - "GET /api/entries/search HTTP/1.1" 200'
-
-
-def test_root_db_user_is_rejected():
-    with pytest.raises(ValidationError) as error:
-        Settings(db_user="root", db_password="hunter2-secret", db_name="diary", photo_dir="C:/x")
-    assert "hunter2-secret" not in str(error.value)
-
-
-def test_photo_dir_must_be_absolute():
-    with pytest.raises(ValidationError):
-        Settings(db_user="u", db_password="p", db_name="diary", photo_dir="photos")
 
 
 def test_unknown_path_uses_common_error_format(client):

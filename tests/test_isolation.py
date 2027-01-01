@@ -44,11 +44,13 @@ def test_lists_and_search_exclude_other_couples(alice, carol):
     result = carol.get("/api/entries/search", params={"q": "비밀"}).json()
     assert (result["items"], result["total"]) == ([], 0)
     assert carol.get("/api/archive").json()["total"] == 0
+    assert carol.get("/api/backup").json() == {"items": [], "next_after": None}
 
 
 ENDPOINTS = [
     ("GET", "/api/entries?month=2026-12"),
     ("GET", "/api/entries/recent"),
+    ("GET", "/api/backup"),
     ("GET", "/api/entries/search?q=a"),
     ("POST", "/api/entries"),
     *[(method, path) for method, path, _ in requests_for(uuid4())],

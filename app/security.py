@@ -88,7 +88,7 @@ class BodyLimitMiddleware:
     """너무 큰 요청을 다 읽기 전에 413으로 끊는다."""
 
     JSON_LIMIT = 256 * 1024
-    PHOTO_LIMIT = 10 * 1024 * 1024 + 64 * 1024  # 사진 10MB + multipart 구분자
+    PHOTO_LIMIT = 4 * 1024 * 1024 + 64 * 1024  # 사진 4MB + multipart 구분자. Vercel 한도는 4.5MB다.
 
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -100,7 +100,7 @@ class BodyLimitMiddleware:
         is_photo = scope["path"].endswith("/photo")
         limit = self.PHOTO_LIMIT if is_photo else self.JSON_LIMIT
         too_large = (
-            error_response(413, "PHOTO_TOO_LARGE", "사진은 10MB까지 올릴 수 있습니다.")
+            error_response(413, "PHOTO_TOO_LARGE", "사진은 4MB까지 올릴 수 있습니다.")
             if is_photo
             else error_response(413, "BODY_TOO_LARGE", "요청이 너무 큽니다.")
         )

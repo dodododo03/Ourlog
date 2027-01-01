@@ -10,6 +10,8 @@ MIN_DATE = date(1900, 1, 1)
 
 def nfc(value: str) -> str:
     """맥/iOS는 한글을 자모로 풀어(NFD) 보낼 수 있어 완성형(NFC)으로 통일한다."""
+    if "\x00" in value:
+        raise ValueError("쓸 수 없는 문자가 있습니다.")  # PostgreSQL은 NUL 문자를 저장하지 못한다.
     return unicodedata.normalize("NFC", value)
 
 

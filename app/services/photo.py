@@ -1,21 +1,19 @@
-"""사진 검사, 재인코딩, 파일 저장. DB에는 파일 이름만 저장한다."""
+"""사진 검사와 재인코딩. DB에는 파일 이름만 저장하고, 파일은 app.storage가 맡는다."""
 
 import io
-import os
 import threading
 from contextlib import suppress
-from pathlib import Path
 from typing import BinaryIO, NamedTuple
 from uuid import uuid4
 
 from PIL import Image, ImageCms, ImageOps
 
-from app.config import get_settings
+from app import storage
 from app.errors import AppError
 
-MAX_BYTES = 10 * 1024 * 1024
+MAX_BYTES = 4 * 1024 * 1024  # 화면이 약 300KB로 줄여 보낸다. Vercel 한도는 4.5MB다.
 MAX_PIXELS = 64_000_000  # 파일은 작아도 풀면 메모리를 크게 쓰는 이미지를 막는다.
-MAX_EDGE = 2048
+MAX_EDGE = 1600
 # 큰 사진 여러 장을 동시에 풀면 메모리가 부족해질 수 있어 두 장씩만 처리한다.
 _slots = threading.BoundedSemaphore(2)
 
@@ -27,7 +25,7 @@ class StoredPhoto(NamedTuple):
 
 
 def too_large() -> AppError:
-    return AppError(413, "PHOTO_TOO_LARGE", "사진은 10MB까지 올릴 수 있습니다.")
+    return AppError(413, "PHOTO_TOO_LARGE", "사진은 4MB까지 올릴 수 있습니다.")
 
 
 def _invalid() -> AppError:
@@ -64,10 +62,6 @@ def _reencode(file: BinaryIO) -> tuple[bytes, int, int]:
         return output.getvalue(), clean.width, clean.height
 
 
-def path_of(name: str) -> Path:
-    return get_settings().photo_dir / name
-
-
 def store(file: BinaryIO, size: int | None) -> StoredPhoto:
     if size is None or size > MAX_BYTES:
         raise too_large()
@@ -78,21 +72,16 @@ def store(file: BinaryIO, size: int | None) -> StoredPhoto:
             # 깨진 이미지에서 Pillow가 내는 예외는 종류가 정해져 있지 않다.
             raise _invalid() from None
     name = f"{uuid4().hex}.webp"
-    path = path_of(name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # 쓰다가 멈춰도 반쪽 파일이 진짜 이름으로 남지 않게 한다.
-    temporary = path.with_suffix(".tmp")
-    try:
-        temporary.write_bytes(data)
-        os.replace(temporary, path)
-    except OSError:
-        temporary.unlink(missing_ok=True)
-        raise
+    storage.get_storage().put(name, data)
     return StoredPhoto(name, width, height)
+
+
+def load(name: str) -> bytes | None:
+    return storage.get_storage().get(name)
 
 
 def remove(name: str | None) -> None:
     """파일을 못 지워도 요청은 성공시킨다. 남은 파일은 clean-photos 명령으로 지운다."""
     if name:
-        with suppress(OSError):
-            path_of(name).unlink(missing_ok=True)
+        with suppress(OSError, AppError):
+            storage.get_storage().delete(name)

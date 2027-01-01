@@ -3,8 +3,6 @@ import type { Entry, Mood } from "./types";
 
 export const MAX_TITLE = 60;
 export const MAX_CONTENT = 2_000;
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export const MOODS: { value: Mood; label: string; icon: string; tone: string }[] = [
   { value: "happy", label: "행복", icon: "☀", tone: "peach" },
@@ -50,12 +48,6 @@ export const firstLetter = (name: string) => [...name][0] ?? "";
 /** 서버가 저장하는 모양과 같게 다듬는다. 공백뿐이면 null이다. */
 export const cleanTitle = (text: string) => text.trim().normalize("NFC") || null;
 export const cleanContent = (text: string) => (text.trim() ? text.normalize("NFC") : null);
-
-export function photoProblem(file: File): string | null {
-  if (!PHOTO_TYPES.includes(file.type)) return "JPG, PNG, WebP 사진만 올릴 수 있어요.";
-  if (file.size > MAX_PHOTO_BYTES) return "10MB 이하 사진을 선택해 주세요.";
-  return null;
-}
 
 // 저장하려는 순간 로그인이 만료됐을 때만 글을 잠시 보관한다. 탭을 닫으면 사라진다.
 const DRAFT_KEY = "ourlog.draft";

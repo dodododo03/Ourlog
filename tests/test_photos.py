@@ -60,8 +60,8 @@ def test_metadata_is_removed_and_rotation_applied(alice):
 def test_large_photo_is_resized(alice):
     data = image_bytes(size=(6000, 3000))
     photo = upload(alice, write(alice)["id"], data).json()["photo"]
-    assert (photo["width"], photo["height"]) == (2048, 1024)
-    assert opened(alice.get(photo["url"])).size == (2048, 1024)
+    assert (photo["width"], photo["height"]) == (1600, 800)
+    assert opened(alice.get(photo["url"])).size == (1600, 800)
 
 
 @pytest.mark.parametrize("mode", ["L", "LA", "P", "RGBA", "1", "I;16"])
@@ -110,7 +110,7 @@ def test_size_limit(alice):
     photo = image_bytes()
     # JPEG 뒤에 붙은 값은 무시되므로 크기만 정확히 맞출 수 있다.
     assert upload(alice, entry_id, photo.ljust(limit, b"\0")).status_code == 200
-    for size in (limit + 1, limit + 1024 * 1024):
+    for size in (limit + 1, limit + 300 * 1024):
         response = upload(alice, entry_id, photo.ljust(size, b"\0"))
         assert (response.status_code, code(response)) == (413, "PHOTO_TOO_LARGE")
 

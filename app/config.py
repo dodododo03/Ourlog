@@ -1,9 +1,22 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import URL
+from sqlalchemy import URL, make_url
+from sqlalchemy.exc import ArgumentError
+
+
+def parse_database_url(value: str) -> URL:
+    """Neon이 주는 postgresql:// 주소를 psycopg 드라이버용으로 바꾼다."""
+    try:
+        url = make_url(value)
+    except ArgumentError:
+        raise ValueError("DB 주소를 읽을 수 없습니다.") from None
+    if url.get_backend_name() not in ("postgresql", "postgres"):
+        raise ValueError("DB 주소는 postgresql://로 시작해야 합니다.")
+    return url.set(drivername="postgresql+psycopg")
 
 
 class Settings(BaseSettings):
@@ -12,29 +25,31 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
     )
 
-    db_host: str = "127.0.0.1"
-    db_port: int = 3306
-    db_user: str
-    db_password: SecretStr
-    db_name: str
+    vercel: bool = False  # Vercel이 VERCEL=1을 넣어 준다.
+    vercel_project_production_url: str = ""
 
-    app_origin: str = "http://localhost:8000"
+    database_url: SecretStr  # 앱용. Neon에서는 pooled 주소
+    database_url_unpooled: SecretStr | None = None  # 마이그레이션용. Neon의 direct 주소
+
+    app_origin: str = ""
     cors_origins: str = ""  # 쉼표로 구분
     cookie_secure: bool = True
-    photo_dir: Path
 
-    @field_validator("db_user")
+    photo_storage: Literal["local", "blob"] | None = None
+    photo_dir: Path | None = None  # photo_storage가 local일 때만 쓴다.
+
+    @field_validator("database_url", "database_url_unpooled")
     @classmethod
-    def reject_root(cls, value: str) -> str:
-        if value.strip().lower() == "root":
-            raise ValueError("앱에서 root 계정을 쓸 수 없습니다. 전용 계정을 만들어 주세요.")
+    def check_database_url(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None:
+            parse_database_url(value.get_secret_value())
         return value
 
     @field_validator("photo_dir")
     @classmethod
-    def require_absolute(cls, value: Path) -> Path:
+    def require_absolute(cls, value: Path | None) -> Path | None:
         # 상대 경로는 서버를 켠 위치에 따라 달라져 사진을 잃어버린 것처럼 보일 수 있다.
-        if not value.is_absolute():
+        if value is not None and not value.is_absolute():
             raise ValueError("PHOTO_DIR은 절대 경로여야 합니다.")
         return value
 
@@ -46,6 +61,23 @@ class Settings(BaseSettings):
             raise ValueError("Origin은 http:// 또는 https://로 시작해야 합니다.")
         return ",".join(origins)
 
+    @model_validator(mode="after")
+    def fill_by_environment(self) -> Self:
+        if self.photo_storage is None:
+            self.photo_storage = "blob" if self.vercel else "local"
+        if not self.app_origin:
+            host = self.vercel_project_production_url
+            self.app_origin = f"https://{host}" if self.vercel and host else "http://localhost:8000"
+        if self.photo_storage == "local" and self.photo_dir is None:
+            raise ValueError("PHOTO_STORAGE=local이면 PHOTO_DIR이 필요합니다.")
+        if self.vercel:
+            # Vercel의 폴더는 요청이 끝나면 사라질 수 있어 사진을 잃는다.
+            if self.photo_storage != "blob":
+                raise ValueError("Vercel에서는 PHOTO_STORAGE=blob이어야 합니다.")
+            if not self.cookie_secure or not self.app_origin.startswith("https://"):
+                raise ValueError("Vercel에서는 COOKIE_SECURE=true와 https 주소가 필요합니다.")
+        return self
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o for o in self.cors_origins.split(",") if o]
@@ -55,16 +87,15 @@ class Settings(BaseSettings):
         return frozenset([self.app_origin, *self.cors_origin_list])
 
     @property
-    def database_url(self) -> URL:
-        return URL.create(
-            "mariadb+pymysql",
-            username=self.db_user,
-            password=self.db_password.get_secret_value(),
-            host=self.db_host,
-            port=self.db_port,
-            database=self.db_name,
-            query={"charset": "utf8mb4"},
-        )
+    def app_db_url(self) -> URL:
+        return parse_database_url(self.database_url.get_secret_value())
+
+    @property
+    def migration_db_url(self) -> URL:
+        url = parse_database_url((self.database_url_unpooled or self.database_url).get_secret_value())
+        if "-pooler." in (url.host or ""):
+            raise ValueError("마이그레이션에는 DATABASE_URL_UNPOOLED에 direct 주소가 필요합니다.")
+        return url
 
 
 @lru_cache

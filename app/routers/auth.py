@@ -31,7 +31,7 @@ def _set_session_cookie(response: Response, token: str) -> None:
 
 @router.post("/signup", status_code=201, response_model=UserResponse)
 def signup(data: SignupRequest, ip: ClientIp, response: Response, db: DbSession) -> User:
-    rate_limit.signup_by_ip.hit(ip)
+    rate_limit.signup_by_ip.hit(db, ip)
     user, token = auth_service.signup(db, data)
     _set_session_cookie(response, token)
     return user
@@ -40,10 +40,10 @@ def signup(data: SignupRequest, ip: ClientIp, response: Response, db: DbSession)
 @router.post("/login", response_model=UserResponse)
 def login(data: LoginRequest, ip: ClientIp, response: Response, db: DbSession) -> User:
     key = f"{ip}|{data.email}"
-    rate_limit.login_by_ip.hit(ip)
-    rate_limit.login_by_ip_email.hit(key)
+    rate_limit.login_by_ip.hit(db, ip)
+    rate_limit.login_by_ip_email.hit(db, key)
     user, token = auth_service.login(db, data)
-    rate_limit.login_by_ip_email.reset(key)
+    rate_limit.login_by_ip_email.reset(db, key)
     _set_session_cookie(response, token)
     return user
 

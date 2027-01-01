@@ -2,34 +2,30 @@
 
 두 사람이 함께 쓰는 커플 다이어리다. API 서버와 화면(`frontend/`)이 함께 있다. 기분만 골라도 일기가 저장된다.
 
-- FastAPI, Pydantic v2, SQLAlchemy 2.0(동기) + PyMySQL, Alembic, Pillow, pytest
-- MariaDB 12.3 (InnoDB, utf8mb4)
+- FastAPI, Pydantic v2, SQLAlchemy 2.0(동기) + psycopg 3, Alembic, Pillow, pytest
+- PostgreSQL 17 (운영은 Neon), 사진은 Vercel Blob
 - 화면: React 19, TypeScript, Vite
 - 화면을 만들 때 볼 문서: [API.md](API.md)
 
 ## 처음 실행하기
 
-Python 3.12 이상과 MariaDB 12.3이 필요하다. 명령은 모두 이 폴더의 PowerShell에서 실행한다.
+Python 3.12 이상과 PostgreSQL 17이 필요하다. 명령은 모두 이 폴더의 PowerShell에서 실행한다.
 
-1. MariaDB에 관리자 계정으로 접속해 DB와 전용 계정을 한 번만 만든다. `비밀번호`는 바꿔 넣는다.
+1. PostgreSQL에 `ourlog`와 `ourlog_test` DB를 만든다. 개발 PC에는 `%LOCALAPPDATA%\OurLog`에 준비돼 있고 아래 명령으로 켠다. PC를 다시 켠 뒤에도 한 번 실행한다.
 
-   ```sql
-   CREATE DATABASE diary CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci;
-   CREATE DATABASE diary_test CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci;
-   CREATE USER 'diary_app'@'localhost' IDENTIFIED BY '비밀번호';
-   GRANT ALL PRIVILEGES ON `diary`.* TO 'diary_app'@'localhost';
-   GRANT ALL PRIVILEGES ON `diary\_test`.* TO 'diary_app'@'localhost';
+   ```powershell
+   python scripts/local_db.py start
    ```
 
-2. 패키지를 설치하고 설정 파일을 만든다.
+2. 패키지를 설치하고 설정 파일을 만든다. `.env`가 이미 있으면 복사하지 않는다.
 
    ```powershell
    python -m venv .venv
-   .venv\Scripts\python -m pip install -r requirements.txt
+   .venv\Scripts\python -m pip install -r requirements-dev.txt
    Copy-Item .env.example .env
    ```
 
-3. `.env`를 열어 `DB_PASSWORD`와 `PHOTO_DIR`을 채우고, `DB_PORT`가 내 MariaDB 포트와 같은지 확인한다.
+3. `.env`를 열어 DB 주소와 `PHOTO_DIR`을 채운다.
 
 4. 테이블을 만들고 서버를 켠다.
 
@@ -59,8 +55,10 @@ npm run build
 
 | 이름 | 설명 |
 |---|---|
-| `DB_HOST`, `DB_PORT`, `DB_NAME` | MariaDB 접속 정보 |
-| `DB_USER`, `DB_PASSWORD` | 전용 계정. `root`를 넣으면 서버가 켜지지 않는다 |
+| `DATABASE_URL` | 앱이 쓰는 DB. Neon에서는 pooled 주소 |
+| `DATABASE_URL_UNPOOLED` | 마이그레이션이 쓰는 direct 주소 |
+| `TEST_DATABASE_URL` | 테스트가 비우는 DB. 이름이 `ourlog_test`가 아니거나 실제 DB와 같으면 테스트가 멈춘다 |
+| `PHOTO_STORAGE` | `local`(폴더) 또는 `blob`(Vercel Blob private). Vercel에서는 `blob`이 기본값이다 |
 | `APP_ORIGIN` | 서비스 주소. 상태를 바꾸는 요청은 이 주소와 `CORS_ORIGINS`에서만 받는다 |
 | `CORS_ORIGINS` | 개발용 프론트 주소. 쉼표로 구분하고 운영에서는 비운다 |
 | `PHOTO_DIR` | 사진을 저장할 폴더(절대 경로). 웹에 공개되는 폴더나 OneDrive 안에 두지 않는다 |
@@ -74,7 +72,7 @@ npm run build
 .venv\Scripts\python -m pytest
 ```
 
-실제 MariaDB의 `diary_test`에서 돌아가며, 매번 그 안의 데이터를 지운다. 사진은 임시 폴더를 쓴다. 연결된 DB가 `diary_test`가 아니면 바로 중단된다. 같은 DB를 쓰므로 동시에 두 번 실행하지 않는다.
+실제 PostgreSQL의 `ourlog_test`에서 돌아가며, 매번 그 안의 데이터를 지운다. 사진은 임시 폴더와 가짜 Blob을 쓴다. 같은 DB를 쓰므로 동시에 두 번 실행하지 않는다.
 
 ## 비밀번호 재설정
 
@@ -86,7 +84,7 @@ npm run build
 
 ## 남은 사진 정리
 
-일기를 지울 때 사진 파일 삭제가 실패하면 파일이 남을 수 있다. 먼저 개수를 확인하고, DB와 폴더가 맞으면 `--delete`를 붙인다.
+일기를 지울 때 사진 파일 삭제가 실패하면 파일이 남을 수 있다. 먼저 개수를 확인하고, 출력된 DB와 저장소가 맞으면 `--delete`를 붙인다.
 
 ```powershell
 .venv\Scripts\python -m app.cli clean-photos
@@ -105,9 +103,11 @@ app/
   rate_limit.py    요청 횟수 제한
   errors.py        공통 에러 형식
   cli.py           관리자 명령
+  storage.py       사진 저장소(폴더 또는 Vercel Blob)
   frontend.py      빌드한 화면 보여주기
   models/ schemas/ services/ routers/
-migrations/        테이블당 하나씩 나눈 마이그레이션
+api/index.py       Vercel이 실행하는 입구
+migrations/
 tests/
 frontend/src/
   lib/             API 요청, 로그인 상태, 데모
@@ -127,21 +127,16 @@ frontend/src/
 | 사진 재인코딩 | 위치 정보가 지워지고, 사진인 척하는 파일이 저장되지 않는다 |
 | 나가면 공간을 닫고 각자 쓴 것만 보관 | 헤어진 뒤 상대가 내 글을 계속 보지 못하고, 내 기록은 남는다 |
 | 격리 수준 READ COMMITTED | 충돌 후 다시 읽을 때 최신 일기가 보여야 한다 |
-| `uca1400_ai_ci` 콜레이션 | 옛 콜레이션은 서로 다른 이모지를 같은 글자로 취급해 검색이 틀린다 |
+| 횟수 제한을 DB에 저장 | Vercel은 서버가 여러 개 뜨거나 사라져 메모리에 센 횟수가 맞지 않는다 |
+| 사진을 서버가 대신 읽어 전달 | 볼 때마다 로그인과 공간 권한을 확인하고, 저장소 주소를 알리지 않는다 |
+| 백업 ZIP을 브라우저에서 만듦 | Vercel 응답은 4.5MB까지라 한 번에 묶어 보낼 수 없다 |
 
-## 운영할 때
+## 배포
 
-- HTTPS로만 서비스하고 `COOKIE_SECURE=true`, `APP_ORIGIN=https://실제도메인`, `CORS_ORIGINS=`(빈 값)로 둔다.
-- 서버 프로세스는 1개만 띄운다. 요청 횟수를 메모리에 저장하므로 `--workers`를 늘리면 제한이 느슨해진다. 늘려야 하면 저장소를 Redis 등으로 옮긴다. 서버를 다시 켜면 횟수는 초기화된다.
-- nginx 같은 프록시 뒤에 두면 `X-Forwarded-For`를 넘겨야 한다. 그러지 않으면 모든 사용자가 같은 IP로 보여 횟수 제한을 함께 쓴다. uvicorn은 기본으로 `127.0.0.1`에서 온 이 헤더만 믿으므로, 프록시가 다른 주소에 있으면 `--forwarded-allow-ips`로 지정한다.
-- DB와 `PHOTO_DIR`을 함께 백업한다. 한쪽만 되돌리면 사진이 맞지 않는다.
-- 프록시의 요청 크기 제한을 11MB 이상으로 둔다. nginx 기본값은 1MB라 사진이 올라가지 않는다.
-- 검색어도 일기 내용의 일부다. 앱은 접근 로그에서 `?` 뒤를 지우지만, 프록시 로그는 따로 설정해야 한다.
-- 화면을 빌드해 `frontend/dist`를 함께 올린다. 화면과 API가 같은 도메인이므로 CORS 설정이 필요 없다.
-- 실제 사용자를 받기 전에 이용약관과 개인정보 안내문을 만들어 가입 화면에 연결한다.
+Vercel + Neon 순서는 [DEPLOY.md](DEPLOY.md)에 있다. Vercel에서는 화면을 CDN이, `/api`를 `api/index.py`가 맡고 둘의 주소가 같다.
+
+- 실제 사용자를 더 받으려면 이용약관과 개인정보 안내문을 만들어 가입 화면에 연결한다.
 
 ## Docker Compose
 
-`compose.yaml`은 로컬 개발용 MariaDB만 띄운다. **개발 PC에 Docker가 없어 실제로 실행해 검증하지 못했다.**
-
-사용하려면 `.env`에 `DB_PASSWORD`와 `MARIADB_ROOT_PASSWORD`를 채우고 `docker compose up -d`를 실행한다. DB와 계정은 자동으로 만들어지므로 "처음 실행하기"의 1번은 건너뛴다. 이미 `DB_PORT`를 쓰는 MariaDB가 있으면 포트를 바꾼다.
+`compose.yaml`은 로컬 개발용 PostgreSQL만 띄운다. **개발 PC에 Docker가 없어 실제로 실행해 검증하지 못했다.** `.env`에 `POSTGRES_PASSWORD`를 채우고 `docker compose up -d`를 실행한다.

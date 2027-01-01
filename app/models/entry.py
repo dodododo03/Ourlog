@@ -7,6 +7,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -14,10 +15,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.database import TABLE_OPTIONS, Base, utcnow
+from app.database import Base, utcnow
 
 
 class Mood(StrEnum):
@@ -40,7 +40,6 @@ class Entry(Base):
             "mood IN ('happy', 'calm', 'excited', 'longing', 'proud', 'tired', 'upset')",
             name="ck_entries_mood",
         ),
-        TABLE_OPTIONS,
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
@@ -56,20 +55,19 @@ class Entry(Base):
     mood: Mapped[str] = mapped_column(String(20))
     title: Mapped[str | None] = mapped_column(String(60))
     content: Mapped[str | None] = mapped_column(Text)
-    # PHOTO_DIR 안의 파일 이름
+    # 사진 저장소 안의 파일 이름
     photo_path: Mapped[str | None] = mapped_column(String(100))
     photo_width: Mapped[int | None] = mapped_column(Integer)
     photo_height: Mapped[int | None] = mapped_column(Integer)
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
-    created_at: Mapped[datetime] = mapped_column(DATETIME(fsp=6), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DATETIME(fsp=6), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Reaction(Base):
     __tablename__ = "reactions"
     __table_args__ = (
         UniqueConstraint("entry_id", "user_id", name="uq_reactions_entry_user"),
-        TABLE_OPTIONS,
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -79,4 +77,4 @@ class Reaction(Base):
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", name="fk_reactions_user_id")
     )
-    created_at: Mapped[datetime] = mapped_column(DATETIME(fsp=6), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

@@ -84,6 +84,11 @@ class RecentResponse(BaseModel):
     items: list[EntryResponse]
 
 
+class BackupResponse(BaseModel):
+    items: list[EntryResponse]
+    next_after: UUID | None  # 다음 요청의 after. null이면 끝이다.
+
+
 class SearchResponse(BaseModel):
     items: list[EntryResponse]
     page: int

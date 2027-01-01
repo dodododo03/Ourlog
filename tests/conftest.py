@@ -6,11 +6,22 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from dotenv import dotenv_values
 
-TEST_DB = "diary_test"
+from tests.helpers import TEST_DB, test_db_problem
 
+# 테스트는 데이터를 지우므로 TEST_DATABASE_URL로만 연결하고, 테스트용이 아니면 여기서 멈춘다.
 # app을 import하기 전에 정해야 한다. 환경 변수가 .env보다 우선한다.
-os.environ["DB_NAME"] = os.environ.get("TEST_DB_NAME", TEST_DB)
+_env = {**dotenv_values(".env"), **os.environ}
+TEST_URL = _env.get("TEST_DATABASE_URL") or ""
+_problem = test_db_problem(
+    TEST_URL, [_env.get("DATABASE_URL"), _env.get("DATABASE_URL_UNPOOLED")]
+)
+if _problem:
+    pytest.exit(f"테스트 중단: {_problem}", returncode=3)
+os.environ["DATABASE_URL"] = os.environ["DATABASE_URL_UNPOOLED"] = TEST_URL
+os.environ.pop("VERCEL", None)
+os.environ["PHOTO_STORAGE"] = "local"
 os.environ["APP_ORIGIN"] = "https://testserver"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
 os.environ["COOKIE_SECURE"] = "true"
@@ -24,13 +35,13 @@ from fastapi.testclient import TestClient  # noqa: E402
 from PIL import Image  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app import frontend, rate_limit  # noqa: E402
+from app import frontend  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
-# 테스트는 데이터를 지우므로, 실제로 연결된 DB가 diary_test가 아니면 여기서 멈춘다.
+# 주소만 믿지 않고 실제로 연결된 DB 이름도 확인한다.
 with engine.connect() as _connection:
-    _db_name = _connection.scalar(text("SELECT DATABASE()"))
+    _db_name = _connection.scalar(text("SELECT current_database()"))
 if _db_name != TEST_DB:
     pytest.exit(f"테스트 중단: DB가 {TEST_DB}가 아니라 {_db_name}입니다.", returncode=3)
 
@@ -54,8 +65,6 @@ def clean_state(migrated_db):
     with engine.begin() as connection:
         for table in reversed(Base.metadata.sorted_tables):
             connection.execute(table.delete())
-    for limiter in rate_limit.ALL:
-        limiter.clear()
     for path in PHOTO_DIR.glob("*"):
         path.unlink()
 

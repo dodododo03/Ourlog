@@ -3,16 +3,16 @@
 import argparse
 import getpass
 import sys
-import time
+from datetime import UTC, datetime, timedelta
 
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.config import get_settings
 from app.database import SessionLocal
 from app.models import Entry
 from app.schemas.auth import NewPassword
 from app.services import auth as auth_service
+from app.storage import get_storage
 
 
 def reset_password(email: str) -> int:
@@ -36,23 +36,20 @@ def reset_password(email: str) -> int:
 
 def clean_photos(delete: bool) -> int:
     """일기와 연결되지 않은 사진 파일을 찾는다. 파일 삭제가 실패했을 때만 생긴다."""
-    settings = get_settings()
-    cutoff = time.time() - 60 * 60  # 지금 올리는 중인 사진은 건드리지 않는다.
-    files = [
-        path
-        for path in settings.photo_dir.glob("*")
-        if path.suffix in {".webp", ".tmp"} and path.stat().st_mtime < cutoff
-    ]
+    storage = get_storage()
+    # 지금 올리는 중인 사진은 건드리지 않는다.
+    files = storage.names_before(datetime.now(UTC) - timedelta(hours=1))
     with SessionLocal() as db:
         used = set(db.scalars(select(Entry.photo_path).where(Entry.photo_path.is_not(None))))
-    orphans = [path for path in files if path.name not in used]
-    print(f"DB {settings.db_name}, 폴더 {settings.photo_dir}")
+        db_name = db.scalar(select(func.current_database()))
+    orphans = [name for name in files if name not in used]
+    print(f"DB {db_name}, 일기 사진 {len(used)}장, 저장소 {storage.label}")
     print(f"오래된 파일 {len(files)}개 중 일기와 연결되지 않은 파일 {len(orphans)}개")
     if not delete:
-        print("DB와 폴더가 맞는지 확인한 뒤 --delete를 붙이면 지웁니다.")
+        print("DB와 저장소가 맞는지 확인한 뒤 --delete를 붙이면 지웁니다.")
         return 0
-    for path in orphans:
-        path.unlink(missing_ok=True)
+    for name in orphans:
+        storage.delete(name)
     print("지웠습니다.")
     return 0
 

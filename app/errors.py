@@ -1,7 +1,14 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException
+
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class AppError(Exception):
@@ -67,6 +74,19 @@ def register_error_handlers(app: FastAPI) -> None:
             messages.get(exc.status_code, "요청을 처리할 수 없습니다."),
             exc.headers,
         )
+
+    async def handle_db_unavailable(request: Request, exc: Exception) -> JSONResponse:
+        # 쉬던 DB가 깨어나는 중이거나 연결이 끊긴 경우. 자세한 내용은 주소가 섞일 수 있어 종류만 남긴다.
+        logger.warning("DB 연결 실패: %s", type(exc).__name__)
+        return error_response(
+            503,
+            "DB_UNAVAILABLE",
+            "서버가 잠에서 깨는 중이에요. 잠시 후 다시 시도해 주세요.",
+            {"Retry-After": "3"},
+        )
+
+    for error in (OperationalError, InterfaceError, PoolTimeoutError):
+        app.add_exception_handler(error, handle_db_unavailable)
 
     @app.exception_handler(Exception)
     async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:

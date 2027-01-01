@@ -2,13 +2,13 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, Response, UploadFile
-from fastapi.responses import FileResponse
 from pydantic import AfterValidator, Field, StringConstraints
 
 from app.dependencies import CurrentUser, DbSession
 from app.schemas.common import nfc
 from app.schemas.entry import (
     ArchiveResponse,
+    BackupResponse,
     ConflictResponse,
     EntryCreate,
     EntryResponse,
@@ -24,6 +24,9 @@ from app.services import photo as photo_service
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 archive_router = APIRouter(prefix="/api/archive", tags=["archive"])
+backup_router = APIRouter(prefix="/api/backup", tags=["backup"])
+# 본문 2,000자가 모두 이모지나 제어 문자여도 Vercel의 응답 한도 4.5MB를 넘지 않는 개수
+BACKUP_SIZE = 200
 
 Month = Annotated[str, Query(pattern=r"^[12][0-9]{3}-(0[1-9]|1[0-2])$", examples=["2027-01"])]
 SearchText = Annotated[
@@ -38,7 +41,9 @@ Size = Annotated[int, Query(ge=1, le=50)]
 IfNoneMatch = Annotated[str | None, Header()]
 
 
-def _photo_response(name: str, if_none_match: str | None) -> Response:
+def _photo_response(db: DbSession, name: str, if_none_match: str | None) -> Response:
+    """권한을 확인해 얻은 이름의 사진을 서버가 대신 읽어 준다. 저장소 주소는 밖에 알리지 않는다."""
+    db.close()  # 사진을 읽는 동안 DB 연결을 붙잡지 않는다.
     # no-cache: 브라우저가 저장해 두더라도 볼 때마다 권한을 다시 확인하게 한다.
     headers = {
         "ETag": f'"{name}"',
@@ -47,10 +52,10 @@ def _photo_response(name: str, if_none_match: str | None) -> Response:
     }
     if if_none_match == headers["ETag"]:
         return Response(status_code=304, headers=headers)
-    path = photo_service.path_of(name)
-    if not path.is_file():
+    data = photo_service.load(name)
+    if data is None:
         raise entry_service.photo_not_found()
-    return FileResponse(path, media_type="image/webp", headers=headers)
+    return Response(data, media_type="image/webp", headers=headers)
 
 
 @router.get("")
@@ -114,11 +119,11 @@ def remove_heart(entry_id: UUID, user: CurrentUser, db: DbSession) -> Hearts:
     return entry_service.set_heart(db, user.id, entry_id, on=False)
 
 
-@router.get("/{entry_id}/photo", response_class=FileResponse)
+@router.get("/{entry_id}/photo", response_class=Response)
 def get_photo(
     entry_id: UUID, user: CurrentUser, db: DbSession, if_none_match: IfNoneMatch = None
 ) -> Response:
-    return _photo_response(entry_service.photo_name(db, user.id, entry_id), if_none_match)
+    return _photo_response(db, entry_service.photo_name(db, user.id, entry_id), if_none_match)
 
 
 @router.put("/{entry_id}/photo")
@@ -141,13 +146,22 @@ def list_archive(
     return ArchiveResponse(items=items, page=page, size=size, total=total)
 
 
-@archive_router.get("/{entry_id}/photo", response_class=FileResponse)
+@archive_router.get("/{entry_id}/photo", response_class=Response)
 def get_archive_photo(
     entry_id: UUID, user: CurrentUser, db: DbSession, if_none_match: IfNoneMatch = None
 ) -> Response:
-    return _photo_response(archive_service.photo_name(db, user.id, entry_id), if_none_match)
+    return _photo_response(db, archive_service.photo_name(db, user.id, entry_id), if_none_match)
 
 
 @archive_router.delete("/{entry_id}", status_code=204)
 def delete_archive(entry_id: UUID, user: CurrentUser, db: DbSession) -> None:
     archive_service.remove(db, user.id, entry_id)
+
+
+@backup_router.get("")
+def backup(user: CurrentUser, db: DbSession, after: UUID | None = None) -> BackupResponse:
+    """우리 공간의 일기를 나눠 준다. 사진은 각 일기의 photo.url에서 한 장씩 받는다."""
+    items = entry_service.list_for_backup(db, user.id, after, BACKUP_SIZE)
+    return BackupResponse(
+        items=items, next_after=items[-1].id if len(items) == BACKUP_SIZE else None
+    )

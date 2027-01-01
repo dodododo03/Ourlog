@@ -62,6 +62,13 @@ def test_search_matches_decomposed_hangul(write, find):
 def test_search_ignores_case(write, find):
     write("Python 공부")
     assert find("python") == ["Python 공부"]
+    assert find("PYTHON") == ["Python 공부"]
+
+
+def test_search_ignores_case_of_accented_letters(write, find):
+    write("École 산책")
+    assert find("éCOLE") == ["École 산책"]
+    assert find("ecole") == []  # MariaDB와 달리 é와 e는 다른 글자다.
 
 
 def test_search_covers_titles_and_both_authors(couple, find):
@@ -86,7 +93,7 @@ def test_search_pagination(alice, write):
 
 @pytest.mark.parametrize(
     "params",
-    [{}, {"q": "  "}, {"q": "a" * 101}, {"q": "a", "page": 0}, {"q": "a", "size": 51}],
+    [{}, {"q": "  "}, {"q": "a" * 101}, {"q": "a\x00"}, {"q": "a", "page": 0}, {"q": "a", "size": 51}],
 )
 def test_invalid_search(alice, params):
     assert alice.get("/api/entries/search", params=params).status_code == 422

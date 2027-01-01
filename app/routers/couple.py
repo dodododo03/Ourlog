@@ -43,7 +43,7 @@ def create_invite(user: CurrentUser, db: DbSession) -> InviteCreated:
 # 토큰이 접근 로그에 남지 않게 주소가 아닌 본문으로 받는다. 초대받은 사람은 아직 가입 전일 수 있다.
 @router.post("/invites/check")
 def check_invite(data: InviteToken, ip: ClientIp, db: DbSession) -> InviteInfo:
-    rate_limit.invite_by_ip.hit(ip)
+    rate_limit.invite_by_ip.hit(db, ip)
     return couple_service.check_invite(db, data.token)
 
 
@@ -51,5 +51,5 @@ def check_invite(data: InviteToken, ip: ClientIp, db: DbSession) -> InviteInfo:
 def accept_invite(
     data: InviteToken, ip: ClientIp, user: CurrentUser, db: DbSession
 ) -> CoupleResponse:
-    rate_limit.invite_by_ip.hit(ip)
+    rate_limit.invite_by_ip.hit(db, ip)
     return couple_service.accept_invite(db, user.id, data.token)

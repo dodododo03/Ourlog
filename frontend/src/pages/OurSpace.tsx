@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Archive, Bell, CalendarHeart, ChevronRight, Heart, Link2, LockKeyhole, LogOut, MessageCircleHeart, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
+import { Archive, Bell, CalendarHeart, ChevronRight, Download, Heart, Link2, LockKeyhole, LogOut, MessageCircleHeart, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 import { AppShell, CoupleAvatars } from "@/components/Shared";
 import { api } from "@/lib/api";
+import { downloadBackup, type BackupProgress } from "@/lib/backup";
 import { resetDemo } from "@/lib/demo";
 import { countChars, daysTogether, firstLetter, formatLongDate } from "@/lib/diary";
 import { errorMessage, hasCode } from "@/lib/errors";
@@ -136,6 +137,30 @@ function StartedOnForm({ close }: { close: () => void }) {
   );
 }
 
+function BackupRow() {
+  const { couple } = useSpace();
+  const today = useToday();
+  const [progress, setProgress] = useState<BackupProgress | null>(null);
+
+  async function start() {
+    setProgress({ done: 0, total: 0 });
+    try {
+      const result = await downloadBackup(couple, today, setProgress);
+      const summary = `일기 ${result.entries}개, 사진 ${result.photos}장${result.parts > 1 ? ` · 파일 ${result.parts}개로 나눴어요` : ""}`;
+      if (result.missing) toast.warning(`사진 ${result.missing}장은 받지 못했어요.`, { description: `${summary}. 잠시 후 다시 받아 주세요.`, duration: 10_000 });
+      else toast.success("백업 파일을 저장했어요.", { description: summary });
+    } catch (error) {
+      toast.error(`백업하지 못했어요. ${errorMessage(error)}`);
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  return (
+    <button type="button" className="setting-row setting-row--button" disabled={progress !== null} onClick={() => void start()}><span className="setting-icon setting-icon--yellow"><Download size={17} /></span><span className="setting-copy"><strong>우리 기록 내려받기</strong><small aria-live="polite">{progress ? `받는 중이에요. 사진 ${progress.done} / ${progress.total}장` : "두 사람의 일기와 사진을 ZIP 파일로 저장해요"}</small></span><ChevronRight size={17} /></button>
+  );
+}
+
 function Settings() {
   const { user, couple, partner } = useSpace();
   const { demo, logout, endDemo, refresh } = useSession();
@@ -161,6 +186,7 @@ function Settings() {
       <EditableRow icon={<span className="setting-icon setting-icon--lilac"><UserRound size={17} /></span>} title="내 이름" value={user.nickname}>{(close) => <NameForm close={close} />}</EditableRow>
       <EditableRow icon={<span className="setting-icon setting-icon--peach"><CalendarHeart size={17} /></span>} title="우리가 시작한 날" value={couple.started_on ? formatLongDate(couple.started_on) : "아직 정하지 않았어요"}>{(close) => <StartedOnForm close={close} />}</EditableRow>
       <div className="setting-row"><span className="setting-icon setting-icon--yellow"><ShieldCheck size={17} /></span><span className="setting-copy"><strong>공간 공개 범위</strong><small>{partner ? "함께하는 두 사람만 볼 수 있어요" : "지금은 나만, 초대한 뒤에는 둘만 볼 수 있어요"}</small></span><LockKeyhole size={16} /></div>
+      {!demo && <BackupRow />}
       <Link href="/archive" className="setting-row setting-row--button"><span className="setting-icon setting-icon--lilac"><Archive size={17} /></span><span className="setting-copy"><strong>지난 기록 보관함</strong><small>닫힌 공간에서 내가 쓴 기록</small></span><ChevronRight size={17} /></Link>
       {demo ? <>
         <button type="button" className="setting-row setting-row--button" onClick={() => void reset()}><span className="setting-icon setting-icon--yellow"><RotateCcw size={17} /></span><span className="setting-copy"><strong>데모 처음 상태로</strong><small>샘플 기록으로 되돌려요</small></span><ChevronRight size={17} /></button>

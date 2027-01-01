@@ -101,9 +101,11 @@ function localDate(d = new Date()) {
 | 409 | `VERSION_CONFLICT` | 다른 기기에서 일기를 먼저 고침 | [7. 409 처리](#7-409-처리) |
 | 409 | `REQUEST_ID_REUSED` | 이미 저장된 요청인데 내용이 다름 | [7. 409 처리](#7-409-처리) |
 | 410 | `INVITE_INVALID` | 초대가 만료됐거나 이미 쓰였거나 없음 | 새 초대를 받으라고 안내 |
-| 413 | `PHOTO_TOO_LARGE` | 사진이 10MB를 넘음 | 올리기 전에 `file.size`로 먼저 막는다 |
+| 413 | `PHOTO_TOO_LARGE` | 사진이 4MB를 넘음 | 올리기 전에 브라우저에서 줄인다 |
 | 413 | `BODY_TOO_LARGE` | 요청 본문이 너무 큼 | 정상적인 화면에서는 생기지 않는다 |
 | 415 | `PHOTO_INVALID` | JPG, PNG, WebP가 아니거나 깨진 사진 | `message` 표시 |
+| 503 | `DB_UNAVAILABLE` | 쉬던 DB가 깨어나는 중이거나 연결이 끊김 | `message` 표시, 잠시 후 다시 시도 |
+| 503 | `PHOTO_UNAVAILABLE` | 사진 저장소에 연결하지 못함 | `message` 표시. 글은 이미 저장돼 있다 |
 | 422 | `VALIDATION_ERROR` | 입력 형식이 틀림 | `details`로 필드별 표시 |
 | 429 | `RATE_LIMITED` | 요청이 너무 많음 | `Retry-After` 헤더의 초만큼 버튼을 막는다 |
 | 500 | `INTERNAL_ERROR` | 서버 오류 | 쓰던 내용을 지우지 말고 다시 시도 버튼 표시 |
@@ -210,8 +212,8 @@ function localDate(d = new Date()) {
   "content": "떡국 먹었다 🍲",
   "photo": {
     "url": "/api/entries/9b2d6c1e-3f4a-4c55-8a51-0d3c1f0e7a11/photo?v=3fa94c10",
-    "width": 2048,
-    "height": 1536
+    "width": 1600,
+    "height": 1200
   },
   "author": { "nickname": "도경", "is_me": true },
   "hearts": { "count": 1, "by_me": false },
@@ -322,9 +324,9 @@ function localDate(d = new Date()) {
 | GET `/api/entries/{id}/photo` | 200 WebP 이미지. 두 사람 모두 |
 | DELETE `/api/entries/{id}/photo` | 200 일기. 작성자만 |
 
-- `multipart/form-data`의 필드 이름은 `file`이다. JPG, PNG, WebP를 10MB까지 받는다.
-- 서버가 긴 변을 2048px 이하로 줄이고 위치 정보를 지운다.
-- 파일 선택은 `accept="image/jpeg,image/png,image/webp"`로 한다. 아이폰의 HEIC는 받지 않는다.
+- `multipart/form-data`의 필드 이름은 `file`이다. JPG, PNG, WebP를 4MB까지 받는다. 화면은 긴 변 1600px, 약 300KB로 줄여 보낸다.
+- 서버가 긴 변을 1600px 이하로 줄이고 위치 정보를 지운다.
+- 서버는 HEIC를 받지 않는다. 화면의 `frontend/src/lib/photo.ts`가 WebP나 JPG로 바꿔 보낸다.
 - 주소는 응답의 `photo.url`을 그대로 쓴다. 사진을 바꾸면 주소도 바뀐다.
 - 로컬 개발처럼 포트가 다르면 `<img src={API_BASE + photo.url}>`로 쓴다. `localhost`끼리는 쿠키가 함께 전송된다.
 
@@ -408,6 +410,7 @@ async function updateEntry(entry, changes, askUser) {
 | GET `/api/archive?page=1&size=20` | 200 목록, 최신순. `size`는 1~50 |
 | GET `/api/archive/{id}/photo` | 200 이미지 |
 | DELETE `/api/archive/{id}` | 204. 되돌릴 수 없다 |
+| GET `/api/backup?after={id}` | 우리 공간의 일기 200개씩. 응답은 `items`와 `next_after`이고, `next_after`가 null이 아니면 `after`에 넣어 이어 받는다. 사진은 각 일기의 `photo.url`에서 한 장씩 받는다 |
 
 ```json
 {
