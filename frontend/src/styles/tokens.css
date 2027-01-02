@@ -49,12 +49,12 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-background: #151a2d;
-  --color-foreground: #eceef5;
-  --color-muted: #b4bcd0;
+  --color-background: #000000;
+  --color-foreground: #ededed;
+  --color-muted: #a8a8a8;
   --color-accent: #91a9ff;
-  --color-line: rgb(236 238 245 / 18%);
-  --color-surface: #20263a;
+  --color-line: rgb(255 255 255 / 18%);
+  --color-surface: #1a1a1a;
   --color-selection: rgb(145 169 255 / 13%);
 }
 
