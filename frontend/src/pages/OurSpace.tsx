@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 import { AppFrame } from "@/components/AppFrame";
@@ -10,11 +10,9 @@ import { errorMessage, hasCode } from "@/lib/errors";
 import { useToday } from "@/lib/hooks";
 import { inviteLink } from "@/lib/invite";
 import { useSession, useSpace } from "@/lib/session";
-import { readStore, writeStore } from "@/lib/storage";
+import { loadPush, needsHomeScreen, savePush, type PushState } from "@/lib/push";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
 import type { Couple, User } from "@/lib/types";
-
-const REMINDER_KEY = "ourlog.reminders";
 
 export default function OurSpace() {
   const { couple, partner, user } = useSpace();
@@ -208,17 +206,55 @@ function BackupRow() {
   );
 }
 
+/** 알림은 계정이 아니라 지금 쓰는 기기마다 켠다. */
+function NotificationRows() {
+  const [push, setPush] = useState<PushState | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    loadPush().then((state) => current && setPush(state), () => current && setFailed(true));
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  if (failed || push?.publicKey === null) {
+    const reason = failed ? "알림 설정을 불러오지 못했어요. 잠시 후 다시 열어 주세요." : needsHomeScreen() ? "공유 버튼을 눌러 홈 화면에 추가한 뒤, 그 아이콘으로 열면 켤 수 있어요" : "이 브라우저에서는 알림을 받을 수 없어요";
+    return <div className="space-row"><Copy title="알림">{reason}</Copy></div>;
+  }
+
+  async function toggle(key: "reminder" | "partner") {
+    if (!push) return;
+    const next = { ...push, [key]: !push[key] };
+    setBusy(true);
+    try {
+      await savePush(next);
+      setPush(next);
+      toast.success(next[key] ? "이 기기에서 알림을 켰어요." : "이 기기에서 알림을 껐어요.");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const row = (key: "reminder" | "partner", title: string, text: string) => (
+    <button type="button" className="space-row" role="switch" aria-checked={Boolean(push?.[key])} disabled={!push || busy} onClick={() => void toggle(key)}><Copy title={title}>{text}</Copy><span className="space-value">{push?.[key] ? "켜짐" : "꺼짐"}</span></button>
+  );
+  return (
+    <>
+      {row("reminder", "저녁 알림", "오늘 기록이 없으면 저녁 8시에서 9시 사이에 알려줘요")}
+      {row("partner", "상대의 새 기록 알림", "상대가 일기를 쓰면 알려줘요")}
+    </>
+  );
+}
+
 function Settings() {
   const { user, couple, partner } = useSpace();
   const { demo, logout, endDemo, refresh } = useSession();
-  const [reminders, setReminders] = useState(() => readStore("localStorage", REMINDER_KEY) === "on");
 
-  function toggleReminders() {
-    const next = !reminders;
-    writeStore("localStorage", REMINDER_KEY, next ? "on" : null);
-    setReminders(next);
-    toast.message(next ? "알림을 받는 것으로 저장했어요." : "알림을 받지 않는 것으로 저장했어요.", { description: "알림 보내기는 아직 준비 중이라 실제로 오지는 않아요." });
-  }
   async function reset() {
     if (!window.confirm("데모를 처음 상태로 되돌릴까요? 이 브라우저에 쓴 데모 기록이 모두 지워져요.")) return;
     resetDemo();
@@ -232,7 +268,7 @@ function Settings() {
       <ThemeRow />
       <EditableRow title="내 이름" value={user.nickname}>{(close) => <NameForm close={close} />}</EditableRow>
       <EditableRow title="우리가 시작한 날" value={couple.started_on ? formatLongDate(couple.started_on) : "아직 정하지 않았어요"}>{(close) => <StartedOnForm close={close} />}</EditableRow>
-      <button type="button" className="space-row" role="switch" aria-checked={reminders} onClick={toggleReminders}><Copy title="새 기록 알림">준비 중이에요. 지금은 이 브라우저에 설정만 저장돼요</Copy><span className="space-value">{reminders ? "켜짐" : "꺼짐"}</span></button>
+      {!demo && <NotificationRows />}
       <div className="space-row"><Copy title="공간 공개 범위">{partner ? "함께하는 두 사람만 볼 수 있어요" : "지금은 나만, 초대한 뒤에는 둘만 볼 수 있어요"}</Copy></div>
       {!demo && <BackupRow />}
       <Link href="/archive" className="space-row"><Copy title="지난 기록 보관함">닫힌 공간에서 내가 쓴 기록</Copy></Link>

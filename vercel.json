@@ -11,6 +11,7 @@
       "excludeFiles": "{frontend/**,tests/**,migrations/**,scripts/**,docker/**,*.md}"
     }
   },
+  "crons": [{ "path": "/api/cron/reminders", "schedule": "0 11 * * *" }],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/((?!api/|assets/)[^.]*)", "destination": "/index.html" }

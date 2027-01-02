@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import utcnow
 from app.errors import AppError
-from app.models import User, UserSession
+from app.models import PushSubscription, User, UserSession
 from app.schemas.auth import LoginRequest, ProfileUpdate, SignupRequest
 from app.security import hash_password, hash_token, new_token, verify_password
 
@@ -91,5 +91,6 @@ def reset_password(db: Session, email: str, new_password: str) -> bool:
         return False
     user.password_hash = hash_password(new_password)
     db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    db.execute(delete(PushSubscription).where(PushSubscription.user_id == user.id))
     db.commit()
     return True

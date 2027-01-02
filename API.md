@@ -14,7 +14,7 @@
 6. 제목, 본문, 닉네임은 일반 텍스트다. `innerHTML`로 넣지 않는다.
 7. 화면 프로젝트에 딸린 Express/tRPC 서버와 Manus 로그인은 쓰지 않는다. 이 API만 쓴다.
 
-없는 기능: 소셜 로그인, 알림, 비밀번호 찾기·변경, 회원 탈퇴, 프로필 사진, 댓글, 공유 링크, 실시간 동기화.
+없는 기능: 소셜 로그인, 비밀번호 찾기·변경, 회원 탈퇴, 프로필 사진, 댓글, 공유 링크, 실시간 동기화.
 
 ## 1. 접속
 
@@ -431,7 +431,21 @@ async function updateEntry(entry, changes, askUser) {
 }
 ```
 
-## 9. 화면별 호출 순서
+## 9. 알림
+
+웹 푸시를 쓴다. 설정은 계정이 아니라 기기(브라우저)마다 저장한다.
+
+| 요청 | 설명 |
+|---|---|
+| `GET /api/push` | `{"public_key": "..."}`. 구독할 때 `applicationServerKey`로 쓴다. 서버에 키가 없으면 `null` |
+| `POST /api/push/status` | `{"endpoint": "..."}`를 보내면 이 기기의 `{"reminder": true, "partner": false}` |
+| `PUT /api/push` | `{"endpoint", "keys": {"p256dh", "auth"}, "reminder", "partner"}`. 둘 다 `false`면 기기를 지운다 |
+
+- `reminder`: 한국 시간으로 오늘 날짜의 일기가 없으면 저녁 8시에서 9시 사이에 한 번 보낸다.
+- `partner`: 상대가 새 일기를 저장하면 보낸다. 수정, 사진, 하트는 보내지 않는다.
+- 알림에는 일기 내용과 이름을 넣지 않는다.
+
+## 10. 화면별 호출 순서
 
 | 화면 | 호출 |
 |---|---|
@@ -442,7 +456,7 @@ async function updateEntry(entry, changes, askUser) {
 | 수정 `/write?edit={id}` | `GET /api/entries/{id}` → `PATCH` |
 | 상세 `/entry/{id}` | `GET /api/entries/{id}`, 하트는 PUT / DELETE |
 | 초대 `/invite#토큰` | `POST /api/invites/check` → 로그인 → `POST /api/invites/accept` |
-| 우리 공간 `/our-space` | `GET`·`PATCH /api/couple`, 초대 만들기, 나가기, 로그아웃 |
+| 우리 공간 `/our-space` | `GET`·`PATCH /api/couple`, 초대 만들기, 나가기, 로그아웃, 알림 설정 |
 
 - 실시간 동기화가 없다. 화면이 다시 보일 때(`visibilitychange`) 목록을 새로 불러온다.
 - 앱을 켜 둔 채 자정이 지날 수 있으므로, 오늘 날짜는 작성 화면을 열 때 계산한다.

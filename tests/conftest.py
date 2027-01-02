@@ -25,6 +25,7 @@ os.environ["PHOTO_STORAGE"] = "local"
 os.environ["APP_ORIGIN"] = "https://testserver"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
 os.environ["COOKIE_SECURE"] = "true"
+os.environ["VAPID_PRIVATE_KEY"] = os.environ["CRON_SECRET"] = ""  # 알림 테스트만 직접 켠다.
 # 실제 사진 폴더를 건드리지 않게 테스트마다 비우는 임시 폴더를 쓴다.
 PHOTO_DIR = Path(tempfile.mkdtemp(prefix="diary-test-photos-"))
 os.environ["PHOTO_DIR"] = str(PHOTO_DIR)

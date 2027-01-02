@@ -3,6 +3,7 @@ import { api, findCouple, serverRequest, SESSION_CHANGED } from "./api";
 import { isDemo, setDemo } from "./demo";
 import { clearDraft } from "./diary";
 import { ApiError } from "./errors";
+import { removeDevice } from "./push";
 import type { Couple, User } from "./types";
 
 type State = {
@@ -80,6 +81,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       login: (email, password) => enter("/api/auth/login", { email, password }),
       signup: (email, password, nickname) => enter("/api/auth/signup", { email, password, nickname }),
       logout: async () => {
+        await removeDevice(); // 로그아웃한 기기에는 알림이 오지 않게 한다.
         await serverRequest("POST", "/api/auth/logout");
         clearDraft();
         latest.current++;

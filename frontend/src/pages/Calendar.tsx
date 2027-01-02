@@ -32,7 +32,8 @@ export default function CalendarPage() {
   const [, navigate] = useLocation();
   // 고른 날짜를 주소에 두어 상세에서 돌아와도 같은 날이 보인다.
   const asked = new URLSearchParams(useSearch()).get("date");
-  const selected = isDateKey(asked) ? asked : today;
+  // 앞날에는 쓸 수 없으므로 고를 수도 없다.
+  const selected = isDateKey(asked) && asked <= today ? asked : today;
   const month = parseDate(`${selected.slice(0, 8)}01`);
   const { data, error, reload } = useLoad(() => getMonth(selected.slice(0, 7)), [selected.slice(0, 7)], true);
 
@@ -50,7 +51,7 @@ export default function CalendarPage() {
         <section aria-label={`${formatMonth(month)} 달력`}>
           <div className="cal-head">
             <h1 aria-live="polite">{formatMonth(month)}</h1>
-            <div><button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)}>‹</button><button type="button" aria-label="다음 달" onClick={() => moveMonth(1)}>›</button></div>
+            <div><button type="button" aria-label="이전 달" onClick={() => moveMonth(-1)}>‹</button><button type="button" aria-label="다음 달" disabled={selected.slice(0, 7) >= today.slice(0, 7)} onClick={() => moveMonth(1)}>›</button></div>
           </div>
           <div className="cal-grid cal-weekdays" aria-hidden="true">{[..."일월화수목금토"].map((day) => <span key={day}>{day}</span>)}</div>
           <div className="cal-grid">
@@ -58,7 +59,7 @@ export default function CalendarPage() {
               const date = `${selected.slice(0, 8)}${String(index + 1).padStart(2, "0")}`;
               const moods = moodsOn(date);
               return (
-                <button key={date} type="button" className={`cal-day ${date === selected ? "is-selected" : ""}`} style={index === 0 ? { gridColumnStart: month.getDay() + 1 } : undefined} aria-pressed={date === selected} aria-label={`${formatLongDate(date)}${date === today ? ", 오늘" : ""}${moods.length ? ", 기록 있음" : ""}`} onClick={() => select(date)}>
+                <button key={date} type="button" disabled={date > today} className={`cal-day ${date === selected ? "is-selected" : ""}`} style={index === 0 ? { gridColumnStart: month.getDay() + 1 } : undefined} aria-pressed={date === selected} aria-label={`${formatLongDate(date)}${date === today ? ", 오늘" : ""}${moods.length ? ", 기록 있음" : ""}`} onClick={() => select(date)}>
                   <span className="cal-day-number">{index + 1}</span>
                   <span className="cal-day-moods">{moods.map((item) => <MoodSticker key={item.id} mood={item.mood} className="mood-sticker" />)}</span>
                 </button>

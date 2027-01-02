@@ -21,6 +21,7 @@ from app.schemas.entry import (
 from app.services import archive as archive_service
 from app.services import entry as entry_service
 from app.services import photo as photo_service
+from app.services import push as push_service
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 archive_router = APIRouter(prefix="/api/archive", tags=["archive"])
@@ -89,6 +90,8 @@ def create_entry(
 ) -> EntryResponse:
     entry, created = entry_service.create(db, user.id, data)
     response.status_code = 201 if created else 200
+    if created:
+        push_service.notify_partner(db, user.id, entry.id)
     return entry
 
 

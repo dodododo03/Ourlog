@@ -29,7 +29,7 @@ $env:DATABASE_URL_UNPOOLED = Read-Host "direct 주소"
 Remove-Item Env:DATABASE_URL_UNPOOLED
 ```
 
-`0001 (head)`가 나오면 된다. 앱은 표를 자동으로 바꾸지 않으므로, 마이그레이션이 늘어날 때마다 새 코드를 배포하기 전에 이 명령을 실행한다.
+가장 최근 번호 뒤에 `(head)`가 나오면 된다. 앱은 표를 자동으로 바꾸지 않으므로, 마이그레이션이 늘어날 때마다 새 코드를 배포하기 전에 이 명령을 실행한다.
 
 ## 4. Vercel 프로젝트
 
@@ -41,6 +41,14 @@ Remove-Item Env:DATABASE_URL_UNPOOLED
    | 이름 | 값 |
    |---|---|
    | `DATABASE_URL` | Neon의 pooled 주소 |
+   | `VAPID_PRIVATE_KEY` | 알림 서명 키. 한 번 정하면 바꾸지 않는다 |
+   | `CRON_SECRET` | 저녁 알림을 부를 때 쓰는 비밀값 |
+
+   알림 키 두 개는 아래 명령으로 만든다. 첫 줄이 `VAPID_PRIVATE_KEY`, 둘째 줄이 `CRON_SECRET`이다.
+
+   ```powershell
+   .venv\Scripts\python -c "import base64, secrets; from cryptography.hazmat.primitives.asymmetric import ec; k = ec.generate_private_key(ec.SECP256R1()).private_numbers().private_value; print(base64.urlsafe_b64encode(k.to_bytes(32, 'big')).rstrip(b'=').decode()); print(secrets.token_urlsafe(32))"
+   ```
 
    `DATABASE_URL_UNPOOLED`는 넣지 않는다. 마이그레이션은 이 PC에서 한다.
    `APP_ORIGIN`은 비우면 Vercel의 운영 주소를 쓴다. 직접 산 도메인을 연결하면 `https://내도메인`으로 넣는다.
@@ -64,6 +72,7 @@ Remove-Item Env:DATABASE_URL_UNPOOLED
 ## 운영하면서
 
 - **백업:** Neon 무료 요금제의 복구 기간은 짧다. 한 달에 한 번은 내려받아 둔다.
+- **저녁 알림:** 무료 요금제의 예약 작업은 정각이 아니라 저녁 8시에서 9시 사이에 한 번 돈다. 시각은 `vercel.json`의 `crons`에 UTC로 적는다.
 - **DB가 깨어날 때:** 5분 넘게 안 쓰면 DB가 잠들어 첫 화면이 몇 초 늦을 수 있다.
 - **비밀번호 재설정:** 3번처럼 `$env:DATABASE_URL`에 pooled 주소를 넣고 `python -m app.cli reset-password 이메일`을 실행한 뒤 변수를 지운다.
 - **검색어:** 지금 화면에는 검색이 없다. 화면에 넣게 되면 검색어가 Vercel 요청 기록에 남지 않도록 POST로 바꾼다.

@@ -38,6 +38,14 @@ class Settings(BaseSettings):
     photo_storage: Literal["local", "blob"] | None = None
     photo_dir: Path | None = None  # photo_storage가 local일 때만 쓴다.
 
+    vapid_private_key: SecretStr | None = None  # 알림 서명 키. 없으면 알림을 보내지 않는다.
+    cron_secret: SecretStr | None = None  # Vercel이 예약 작업을 부를 때 함께 보내는 비밀값
+
+    @field_validator("vapid_private_key", "cron_secret")
+    @classmethod
+    def empty_is_none(cls, value: SecretStr | None) -> SecretStr | None:
+        return value if value and value.get_secret_value() else None
+
     @field_validator("database_url", "database_url_unpooled")
     @classmethod
     def check_database_url(cls, value: SecretStr | None) -> SecretStr | None:

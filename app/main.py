@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import frontend
 from app.config import get_settings
 from app.errors import register_error_handlers
-from app.routers import auth, couple, entries
+from app.routers import auth, couple, entries, push
 from app.security import (
     BodyLimitMiddleware,
     LocalhostRedirectMiddleware,
@@ -51,5 +51,7 @@ app.include_router(couple.router)
 app.include_router(entries.router)
 app.include_router(entries.archive_router)
 app.include_router(entries.backup_router)
+app.include_router(push.router)
+app.include_router(push.cron_router)
 
 frontend.install(app)
