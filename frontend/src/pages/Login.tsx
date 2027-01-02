@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, Heart, LockKeyhole, Mail, Sparkles } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
-import { Brand } from "@/components/Shared";
+import { PlainPage } from "@/components/AppFrame";
 import { ApiError, errorMessage } from "@/lib/errors";
 import { useCooldown } from "@/lib/hooks";
 import { safeNext } from "@/lib/next";
@@ -52,35 +51,33 @@ export default function Login() {
   }
 
   return (
-    <main className="auth-page">
-      <div className="auth-brand"><Brand /></div>
-      <section className="auth-layout">
-        <div className="auth-story">
-          <div className="story-caption"><span className="eyebrow">JUST FOR TWO</span><h2>오늘의 순간을<br />우리만의 이야기로</h2><p>둘만의 작은 기록을 남기고<br className="desktop-break" /> 언제든 다시 꺼내봐요.</p></div>
-          <div className="story-dots"><i /><i /><i /></div>
+    <PlainPage>
+      <h1>로그인</h1>
+      <form onSubmit={submit} noValidate>
+        <div className="field">
+          <label htmlFor="login-email">이메일</label>
+          <input id="login-email" type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setErrors((v) => ({ ...v, email: undefined })); }} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined} />
+          {errors.email && <p className="form-error" id="login-email-error">{errors.email}</p>}
         </div>
-        <div className="auth-card-wrap">
-          <div className="auth-card">
-            <div className="auth-mobile-mark"><span><Heart size={20} fill="currentColor" /></span></div>
-            <div className="auth-heading"><span className="auth-kicker">다시 만나 반가워요</span><h1>Ourlog로<br />돌아올 시간이에요.</h1><p>너와 나의 오늘이 차곡차곡 쌓이는 둘만의 기록 공간</p></div>
-            <form className="auth-form" onSubmit={submit} noValidate>
-              <label className="field-label" htmlFor="login-email">이메일</label>
-              <div className={`input-wrap ${errors.email ? "has-error" : ""}`}><Mail size={18} /><input id="login-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors((v) => ({ ...v, email: undefined })); }} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined} /></div>
-              {errors.email && <p className="field-error" id="login-email-error">{errors.email}</p>}
-              <div className="password-label-row"><label className="field-label" htmlFor="login-password">비밀번호</label><button className="text-button" type="button" onClick={() => setNotice("비밀번호 찾기는 아직 준비 중이에요. 관리자에게 재설정을 요청해 주세요.")}>비밀번호 찾기</button></div>
-              <div className={`input-wrap ${errors.password ? "has-error" : ""}`}><LockKeyhole size={18} /><input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="비밀번호를 입력해 주세요" value={password} onChange={(e) => { setPassword(e.target.value); setErrors((v) => ({ ...v, password: undefined })); }} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined} /><button className="icon-button" type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>
-              {errors.password && <p className="field-error" id="login-password-error">{errors.password}</p>}
-              {notice && <div className="form-notice" role="status">{notice}</div>}
-              <button className="button button-primary auth-submit" type="submit" disabled={busy || cooldown > 0}>{cooldown > 0 ? `${cooldown}초 뒤에 다시 시도` : busy ? "로그인하는 중…" : "로그인"} <ArrowRight size={17} /></button>
-            </form>
-            <div className="auth-divider"><span />또는<span /></div>
-            <button className="button button-secondary auth-demo" type="button" onClick={() => void openDemo()}><Sparkles size={16} /> 데모로 둘러보기</button>
-            <p className="auth-switch">아직 계정이 없나요? <Link href={search ? `/signup?${search}` : "/signup"}>회원가입</Link></p>
-            <p className="auth-footnote">데모는 로그인이 아니에요. 데모 기록은 이 브라우저에만 남고 계정으로 옮겨지지 않아요.</p>
+        <div className="field">
+          <label htmlFor="login-password">비밀번호</label>
+          <div className="field-row">
+            <input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setErrors((v) => ({ ...v, password: undefined })); }} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined} />
+            <button className="text-action" type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"}>{showPassword ? "숨기기" : "보기"}</button>
           </div>
+          {errors.password && <p className="form-error" id="login-password-error">{errors.password}</p>}
         </div>
-      </section>
-      <footer className="auth-footer"><span>© 2027 Ourlog</span><span><Heart size={12} /> 둘만의 커플 다이어리</span></footer>
-    </main>
+        {notice && <p className="form-error" role="status">{notice}</p>}
+        <button className="main-action" type="submit" disabled={busy || cooldown > 0}>{cooldown > 0 ? `${cooldown}초 뒤에 다시 시도` : busy ? "로그인하는 중…" : "로그인"}</button>
+      </form>
+      <div className="plain-links">
+        <Link className="text-action" href={search ? `/signup?${search}` : "/signup"}>회원가입</Link>
+        <button className="text-action" type="button" onClick={() => setNotice("비밀번호 찾기는 아직 준비 중이에요. 관리자에게 재설정을 요청해 주세요.")}>비밀번호 찾기</button>
+      </div>
+      <div className="plain-demo">
+        <button className="text-action" type="button" onClick={() => void openDemo()}>데모로 둘러보기</button>
+        <p>데모 기록은 이 브라우저에만 남고 계정으로 옮겨지지 않아요.</p>
+      </div>
+    </PlainPage>
   );
 }

@@ -23,7 +23,7 @@ export default function WriteEntry() {
   return (
     <AppFrame active="/write">
       {isMissing(error) ? <MissingEntry /> : error ? <LoadError error={error} onRetry={reload} /> : !data ? <Loading />
-        : <EmptyCard title="내가 쓴 기록만 수정할 수 있어요." action={<Link href={`/entry/${data.id}`} className="button button-primary">기록 보기</Link>}>상대의 기록은 보고 하트를 남길 수 있어요.</EmptyCard>}
+        : <EmptyCard title="내가 쓴 기록만 수정할 수 있어요." action={<Link href={`/entry/${data.id}`} className="main-action">기록 보기</Link>}>상대의 기록은 보고 하트를 남길 수 있어요.</EmptyCard>}
     </AppFrame>
   );
 }
@@ -162,7 +162,7 @@ function WriteForm({ initial, date: asked, askedMood }: { initial: Entry | null;
   const titleLength = countChars(title);
   const contentLength = countChars(content);
   const invalid = (key: keyof typeof errors) => ({ "aria-invalid": Boolean(errors[key]), "aria-describedby": errors[key] ? `${key}-error` : undefined });
-  const problem = (key: keyof typeof errors) => errors[key] && <p className="compose-error" id={`${key}-error`} role="alert">{errors[key]}</p>;
+  const problem = (key: keyof typeof errors) => errors[key] && <p className="form-error" id={`${key}-error`} role="alert">{errors[key]}</p>;
 
   return (
     <form className="compose" onSubmit={submit} noValidate>
@@ -197,10 +197,10 @@ function WriteForm({ initial, date: asked, askedMood }: { initial: Entry | null;
         </div>
         <div className="compose-fields">
           <input id="entry-title" className="compose-title" aria-label="일기 제목 (선택)" placeholder="제목" value={title} readOnly={saving} onChange={(event) => setTitle(event.target.value)} {...invalid("title")} />
-          {titleLength > MAX_TITLE && <p className="compose-error">{titleLength}/{MAX_TITLE}자</p>}
+          {titleLength > MAX_TITLE && <p className="form-error">{titleLength}/{MAX_TITLE}자</p>}
           {problem("title")}
           <textarea id="entry-body" className="compose-body" aria-label="일기 내용 (선택)" placeholder="오늘의 장면을 적어 주세요." value={content} readOnly={saving} onChange={(event) => setContent(event.target.value)} {...invalid("content")} />
-          {contentLength > MAX_CONTENT && <p className="compose-error">{contentLength.toLocaleString()}/{MAX_CONTENT.toLocaleString()}자</p>}
+          {contentLength > MAX_CONTENT && <p className="form-error">{contentLength.toLocaleString()}/{MAX_CONTENT.toLocaleString()}자</p>}
           {problem("content")}
           {setAside && <label className="compose-set-aside">저장하지 않은 내 글<textarea rows={4} readOnly value={setAside} /></label>}
         </div>

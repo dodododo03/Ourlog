@@ -38,3 +38,13 @@ export function AppFrame({ active, writeHref = "/write", label, children }: { ac
     </div>
   );
 }
+
+/** 로그인처럼 메뉴가 없는 화면의 틀 */
+export function PlainPage({ children }: { children: ReactNode }) {
+  return (
+    <div className="plain">
+      <header className="frame-topbar"><Link href="/" className="frame-brand">Ourlog</Link></header>
+      <main>{children}</main>
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CalendarDays, Heart, House, NotebookPen, Sparkles, UsersRound } from "lucide-react";
+import { CalendarDays, Heart, House, NotebookPen, UsersRound } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { daysTogether, firstLetter } from "@/lib/diary";
 import { errorMessage } from "@/lib/errors";
@@ -55,36 +55,35 @@ export function DemoNote() {
   const { demo, endDemo } = useSession();
   if (!demo) return null;
   return (
-    <div className="preview-note demo-note" role="note">
-      <Sparkles size={14} />
-      <span>데모 미리보기 · 기록은 이 브라우저에만 저장돼요</span>
-      <button type="button" onClick={() => void endDemo()}>데모 끝내기</button>
+    <div className="demo-bar" role="note">
+      <span>데모예요. 기록은 이 브라우저에만 저장돼요.</span>
+      <button type="button" className="text-action" onClick={() => void endDemo()}>데모 끝내기</button>
     </div>
   );
 }
 
 export function Loading() {
-  return <p className="load-state" role="status">불러오는 중이에요…</p>;
+  return <p className="state" role="status">불러오는 중이에요…</p>;
 }
 
 export function LoadError({ error, message, onRetry }: { error: unknown; message?: string; onRetry: () => void }) {
   return (
-    <div className="load-state" role="alert">
+    <div className="state" role="alert">
       <p>{message ?? errorMessage(error)}</p>
-      <button type="button" className="button button-secondary" onClick={onRetry}>다시 시도</button>
+      <button type="button" className="text-action" onClick={onRetry}>다시 시도</button>
     </div>
   );
 }
 
 export function EmptyCard({ title, children, action }: { title: string; children: ReactNode; action: ReactNode }) {
-  return <div className="not-found-card"><span className="empty-day-heart"><Heart size={22} /></span><h1>{title}</h1><p>{children}</p>{action}</div>;
+  return <div className="state"><h1>{title}</h1><p>{children}</p>{action}</div>;
 }
 
 /** 사진을 불러오지 못하면 깨진 그림 대신 fallback을 보여준다. */
-export function Picture({ src, alt, fallback }: { src: string | null | undefined; alt: string; fallback: ReactNode }) {
+export function Picture({ src, alt, fallback, ...size }: { src: string | null | undefined; alt: string; fallback: ReactNode; width?: number; height?: number }) {
   const [failed, setFailed] = useState<string | null>(null);
   if (!src || failed === src) return fallback;
-  return <img src={src} alt={alt} onError={() => setFailed(src)} />;
+  return <img src={src} alt={alt} {...size} onError={() => setFailed(src)} />;
 }
 
 export function AppShell({ children, title }: { children: ReactNode; title: string }) {

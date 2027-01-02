@@ -8,7 +8,6 @@
   --color-foreground: #16181d;
   --color-muted: #5b606a;
   --color-accent: #2f5bea;
-  --color-danger: #c62f2f;
   --color-line: rgb(22 24 29 / 13%);
   --color-surface: #f3f4f6;
   --color-selection: rgb(47 91 234 / 9%);
@@ -54,7 +53,6 @@
   --color-foreground: #eceef5;
   --color-muted: #b4bcd0;
   --color-accent: #91a9ff;
-  --color-danger: #ff9a92;
   --color-line: rgb(236 238 245 / 18%);
   --color-surface: #20263a;
   --color-selection: rgb(145 169 255 / 13%);

@@ -41,8 +41,8 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 function Router() {
   const { status, user, refresh } = useSession();
-  if (status === "loading") return <Loading />;
-  if (status === "error") return <LoadError error={null} message="서버에 연결하지 못했어요." onRetry={() => void refresh()} />;
+  if (status === "loading") return <div className="plain"><main><Loading /></main></div>;
+  if (status === "error") return <div className="plain"><main><LoadError error={null} message="서버에 연결하지 못했어요." onRetry={() => void refresh()} /></main></div>;
   return (
     // 계정이 바뀌면 앞 사람의 화면 상태가 남지 않게 모두 새로 그린다.
     <Switch key={user?.id ?? "guest"}>
@@ -63,7 +63,7 @@ function Router() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <Toaster position="top-center" richColors />
+      <Toaster position="top-center" />
       <SessionProvider><Router /></SessionProvider>
     </ErrorBoundary>
   );
