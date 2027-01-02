@@ -22,7 +22,7 @@ function Navigation({ active, writeHref, className }: { active: string; writeHre
   );
 }
 
-/** 새 디자인의 화면 틀. 아직 옮기지 않은 화면은 Shared의 AppShell을 쓴다. */
+/** 메뉴가 있는 화면의 틀 */
 export function AppFrame({ active, writeHref = "/write", label, children }: { active: string; writeHref?: string; label?: string; children: ReactNode }) {
   return (
     <div className="app-frame">
@@ -39,11 +39,11 @@ export function AppFrame({ active, writeHref = "/write", label, children }: { ac
   );
 }
 
-/** 로그인처럼 메뉴가 없는 화면의 틀 */
-export function PlainPage({ children }: { children: ReactNode }) {
+/** 로그인, 초대처럼 메뉴가 없는 화면의 틀. wide는 긴 글을 읽는 화면에 쓴다. */
+export function PlainPage({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
   return (
-    <div className="plain">
-      <header className="frame-topbar"><Link href="/" className="frame-brand">Ourlog</Link></header>
+    <div className={`plain ${wide ? "plain--wide" : ""}`}>
+      <header className="frame-topbar"><Link href="/" className="frame-brand">Ourlog</Link><DemoNote /></header>
       <main>{children}</main>
     </div>
   );

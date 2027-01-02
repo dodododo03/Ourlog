@@ -44,7 +44,6 @@ export const formatMonth = (date: Date) => month.format(date);
 
 /** 이모지도 한 글자로 센다. 서버와 같은 방식이다. */
 export const countChars = (text: string) => [...text.normalize("NFC")].length;
-export const firstLetter = (name: string) => [...name][0] ?? "";
 /** 서버가 저장하는 모양과 같게 다듬는다. 공백뿐이면 null이다. */
 export const cleanTitle = (text: string) => text.trim().normalize("NFC") || null;
 export const cleanContent = (text: string) => (text.trim() ? text.normalize("NFC") : null);

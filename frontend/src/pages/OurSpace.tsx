@@ -1,17 +1,17 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Archive, Bell, CalendarHeart, ChevronRight, Download, Heart, Link2, LockKeyhole, LogOut, MessageCircleHeart, RotateCcw, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
-import { AppShell, CoupleAvatars } from "@/components/Shared";
+import { AppFrame } from "@/components/AppFrame";
 import { api } from "@/lib/api";
 import { downloadBackup, type BackupProgress } from "@/lib/backup";
 import { resetDemo } from "@/lib/demo";
-import { countChars, daysTogether, firstLetter, formatLongDate } from "@/lib/diary";
+import { countChars, daysTogether, formatLongDate } from "@/lib/diary";
 import { errorMessage, hasCode } from "@/lib/errors";
 import { useToday } from "@/lib/hooks";
 import { inviteLink } from "@/lib/invite";
 import { useSession, useSpace } from "@/lib/session";
 import { readStore, writeStore } from "@/lib/storage";
+import { getTheme, setTheme, type Theme } from "@/lib/theme";
 import type { Couple, User } from "@/lib/types";
 
 const REMINDER_KEY = "ourlog.reminders";
@@ -21,19 +21,22 @@ export default function OurSpace() {
   const { demo } = useSession();
   const today = useToday();
   return (
-    <AppShell title="우리">
-      <div className="space-page-head"><span className="eyebrow">A SPACE FOR TWO</span><h1>우리의 공간</h1><p>둘만의 기록과 설정을 살펴봐요.</p></div>
-      <section className="space-hero"><div className="space-hero-orbit space-hero-orbit--one" /><div className="space-hero-orbit space-hero-orbit--two" /><div className="space-hero-content"><span className="space-kicker">Ourlog</span><h2>{partner ? <>둘이 함께 만든<br />작은 기록장</> : <>둘이 함께 채울<br />작은 기록장</>}</h2><p className="wrap-anywhere">{partner ? `${user.nickname}님과 ${partner.nickname}님만 볼 수 있어요.` : "아직 나만 볼 수 있어요."}</p>{demo && <Link href="/invite" className="space-invite-link"><Link2 size={15} /> 초대 화면 보기</Link>}</div><div className="space-hero-avatars"><CoupleAvatars /><span className="space-heart-float"><Heart fill="currentColor" size={18} /></span></div>{couple.started_on && <div className="space-hero-bottom"><span><i /> 함께한 지</span><strong>{daysTogether(couple.started_on, today).toLocaleString()}일</strong></div>}</section>
-      <section className="space-members-card">
-        <div className="section-heading"><div><span className="eyebrow">OUR PEOPLE</span><h2>함께하는 사람</h2></div><span className="members-count">{couple.members.length} / 2</span></div>
-        <div className="member-row"><span className="member-avatar member-avatar--peach" aria-hidden="true">{firstLetter(user.nickname)}</span><span className="member-info"><strong>{user.nickname}</strong><small>나</small></span></div>
-        {partner ? <div className="member-row"><span className="member-avatar member-avatar--lilac" aria-hidden="true">{firstLetter(partner.nickname)}</span><span className="member-info"><strong>{partner.nickname}</strong><small>함께 기록하는 사람</small></span><span className="member-status member-status--active"><i /> 함께 쓰는 중</span></div>
-          : demo ? <div className="member-row"><span className="member-info"><strong>아직 상대가 없어요</strong><small>데모에서는 초대 화면을 둘러볼 수 있어요.</small></span></div> : <InvitePartner />}
-      </section>
-      <Settings />
-      <LeaveSpace />
-      <div className="space-end-note"><MessageCircleHeart size={16} /> 너와 나의 오늘이 차곡차곡 쌓이는 둘만의 기록 공간</div>
-    </AppShell>
+    <AppFrame active="/our-space" label="우리">
+      <div className="space-layout">
+        <section>
+          <h1 className="space-title">{couple.started_on ? `함께한 지 ${daysTogether(couple.started_on, today).toLocaleString()}일` : "우리의 공간"}</h1>
+          <h2 className="space-heading">함께하는 사람 {couple.members.length} / 2</h2>
+          <div className="space-row"><span className="space-copy"><strong>{user.nickname}</strong></span><span className="space-value">나</span></div>
+          {partner ? <div className="space-row"><span className="space-copy"><strong>{partner.nickname}</strong></span><span className="space-value">함께 쓰는 중</span></div>
+            : demo ? <p className="state">아직 상대가 없어요. 데모에서는 초대 화면을 둘러볼 수 있어요.</p> : <InvitePartner />}
+          {demo && <Link href="/invite" className="text-action">초대 화면 보기</Link>}
+        </section>
+        <div>
+          <Settings />
+          <LeaveSpace />
+        </div>
+      </div>
+    </AppFrame>
   );
 }
 
@@ -65,22 +68,52 @@ function InvitePartner() {
   }
 
   return (
-    <div className="member-invite">
-      <p className="invite-notice">상대가 들어오면 <b>지금까지 이 공간에 쓴 기록도 함께 보여요.</b> 링크를 가진 사람은 누구나 한 번 들어올 수 있으니 상대에게만 보내 주세요.</p>
-      {invite ? <div className="setting-form"><label htmlFor="invite-link">초대 링크 · {invite.expires}까지, 한 번만 쓸 수 있어요<input id="invite-link" readOnly value={invite.link} onFocus={(event) => event.target.select()} /></label><button type="button" className="button button-primary" onClick={() => void copy()}>복사</button></div> : null}
-      <button type="button" className={`button ${invite ? "button-quiet" : "button-primary"}`} disabled={busy} onClick={() => void create()}><Link2 size={16} /> {invite ? "새 링크 만들기 (이전 링크는 못 쓰게 돼요)" : "초대 링크 만들기"}</button>
+    <div className="space-invite">
+      <p className="plain-text">상대가 들어오면 <b>지금까지 이 공간에 쓴 기록도 함께 보여요.</b> 링크를 가진 사람은 누구나 한 번 들어올 수 있으니 상대에게만 보내 주세요.</p>
+      {invite && (
+        <div className="field">
+          <label htmlFor="invite-link">초대 링크 · {invite.expires}까지, 한 번만 쓸 수 있어요</label>
+          <div className="field-row">
+            <input id="invite-link" readOnly value={invite.link} onFocus={(event) => event.target.select()} />
+            <button type="button" className="text-action" onClick={() => void copy()}>복사</button>
+          </div>
+        </div>
+      )}
+      <button type="button" className={invite ? "text-action" : "main-action"} disabled={busy} onClick={() => void create()}>{invite ? "새 링크 만들기 (이전 링크는 못 쓰게 돼요)" : "초대 링크 만들기"}</button>
     </div>
   );
 }
 
 /** 누르면 아래에 입력칸이 펼쳐지는 설정 한 줄 */
-function EditableRow({ icon, title, value, children }: { icon: ReactNode; title: string; value: string; children: (close: () => void) => ReactNode }) {
+function EditableRow({ title, value, children }: { title: string; value: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="setting-row setting-row--button" aria-expanded={open} onClick={() => setOpen(!open)}>{icon}<span className="setting-copy"><strong>{title}</strong><small className="wrap-anywhere">{value}</small></span><ChevronRight size={17} /></button>
+      <button type="button" className="space-row" aria-expanded={open} onClick={() => setOpen(!open)}><Copy title={title}>{value}</Copy><span className="space-value">{open ? "닫기" : "바꾸기"}</span></button>
       {open && children(() => setOpen(false))}
     </>
+  );
+}
+
+function Copy({ title, children }: { title: string; children: ReactNode }) {
+  return <span className="space-copy"><strong>{title}</strong><small>{children}</small></span>;
+}
+
+const themes: { value: Theme; label: string }[] = [
+  { value: "system", label: "기기 설정대로" },
+  { value: "light", label: "라이트" },
+  { value: "dark", label: "다크" },
+];
+
+function ThemeRow() {
+  const [theme, setChosen] = useState(getTheme);
+  return (
+    <fieldset className="space-theme">
+      <legend>화면 모드</legend>
+      {themes.map(({ value, label }) => (
+        <label className="check" key={value}><input type="radio" name="theme" value={value} checked={theme === value} onChange={() => { setTheme(value); setChosen(value); }} />{label}</label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -107,7 +140,14 @@ function NameForm({ close }: { close: () => void }) {
   }
 
   return (
-    <form className="setting-form" onSubmit={submit} noValidate><label htmlFor="profile-name">이름<input id="profile-name" autoComplete="nickname" value={name} onChange={(event) => { setName(event.target.value); setError(""); }} aria-invalid={Boolean(error)} aria-describedby={error ? "profile-name-error" : undefined} /></label><button type="submit" className="button button-primary" disabled={busy}>저장</button>{error && <p className="field-error" id="profile-name-error" role="alert">{error}</p>}</form>
+    <form className="field space-form" onSubmit={submit} noValidate>
+      <label htmlFor="profile-name">이름</label>
+      <div className="field-row">
+        <input id="profile-name" autoComplete="nickname" value={name} onChange={(event) => { setName(event.target.value); setError(""); }} aria-invalid={Boolean(error)} aria-describedby={error ? "profile-name-error" : undefined} />
+        <button type="submit" className="text-action" disabled={busy}>저장</button>
+      </div>
+      {error && <p className="form-error" id="profile-name-error" role="alert">{error}</p>}
+    </form>
   );
 }
 
@@ -133,7 +173,14 @@ function StartedOnForm({ close }: { close: () => void }) {
   }
 
   return (
-    <form className="setting-form" onSubmit={submit} noValidate><label htmlFor="couple-started-on">우리가 시작한 날<input id="couple-started-on" type="date" min="1900-01-01" max={today} value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} aria-invalid={Boolean(error)} aria-describedby={error ? "started-on-error" : undefined} /></label><button type="submit" className="button button-primary" disabled={busy}>저장</button>{error && <p className="field-error" id="started-on-error" role="alert">{error}</p>}</form>
+    <form className="field space-form" onSubmit={submit} noValidate>
+      <label htmlFor="couple-started-on">우리가 시작한 날</label>
+      <div className="field-row">
+        <input id="couple-started-on" type="date" min="1900-01-01" max={today} value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} aria-invalid={Boolean(error)} aria-describedby={error ? "started-on-error" : undefined} />
+        <button type="submit" className="text-action" disabled={busy}>저장</button>
+      </div>
+      {error && <p className="form-error" id="started-on-error" role="alert">{error}</p>}
+    </form>
   );
 }
 
@@ -157,7 +204,7 @@ function BackupRow() {
   }
 
   return (
-    <button type="button" className="setting-row setting-row--button" disabled={progress !== null} onClick={() => void start()}><span className="setting-icon setting-icon--yellow"><Download size={17} /></span><span className="setting-copy"><strong>우리 기록 내려받기</strong><small aria-live="polite">{progress ? `받는 중이에요. 사진 ${progress.done} / ${progress.total}장` : "두 사람의 일기와 사진을 ZIP 파일로 저장해요"}</small></span><ChevronRight size={17} /></button>
+    <button type="button" className="space-row" disabled={progress !== null} onClick={() => void start()}><span className="space-copy"><strong>우리 기록 내려받기</strong><small aria-live="polite">{progress ? `받는 중이에요. 사진 ${progress.done} / ${progress.total}장` : "두 사람의 일기와 사진을 ZIP 파일로 저장해요"}</small></span></button>
   );
 }
 
@@ -180,18 +227,19 @@ function Settings() {
   }
 
   return (
-    <section className="space-settings-card">
-      <div className="section-heading"><div><span className="eyebrow">PREFERENCES</span><h2>설정</h2></div></div>
-      <button type="button" className="setting-row setting-row--button" role="switch" aria-checked={reminders} onClick={toggleReminders}><span className="setting-icon setting-icon--peach"><Bell size={17} /></span><span className="setting-copy"><strong>새 기록 알림</strong><small>준비 중이에요. 지금은 이 브라우저에 설정만 저장돼요</small></span><span className={`switch ${reminders ? "is-on" : ""}`}><i /></span></button>
-      <EditableRow icon={<span className="setting-icon setting-icon--lilac"><UserRound size={17} /></span>} title="내 이름" value={user.nickname}>{(close) => <NameForm close={close} />}</EditableRow>
-      <EditableRow icon={<span className="setting-icon setting-icon--peach"><CalendarHeart size={17} /></span>} title="우리가 시작한 날" value={couple.started_on ? formatLongDate(couple.started_on) : "아직 정하지 않았어요"}>{(close) => <StartedOnForm close={close} />}</EditableRow>
-      <div className="setting-row"><span className="setting-icon setting-icon--yellow"><ShieldCheck size={17} /></span><span className="setting-copy"><strong>공간 공개 범위</strong><small>{partner ? "함께하는 두 사람만 볼 수 있어요" : "지금은 나만, 초대한 뒤에는 둘만 볼 수 있어요"}</small></span><LockKeyhole size={16} /></div>
+    <section>
+      <h2 className="space-heading">설정</h2>
+      <ThemeRow />
+      <EditableRow title="내 이름" value={user.nickname}>{(close) => <NameForm close={close} />}</EditableRow>
+      <EditableRow title="우리가 시작한 날" value={couple.started_on ? formatLongDate(couple.started_on) : "아직 정하지 않았어요"}>{(close) => <StartedOnForm close={close} />}</EditableRow>
+      <button type="button" className="space-row" role="switch" aria-checked={reminders} onClick={toggleReminders}><Copy title="새 기록 알림">준비 중이에요. 지금은 이 브라우저에 설정만 저장돼요</Copy><span className="space-value">{reminders ? "켜짐" : "꺼짐"}</span></button>
+      <div className="space-row"><Copy title="공간 공개 범위">{partner ? "함께하는 두 사람만 볼 수 있어요" : "지금은 나만, 초대한 뒤에는 둘만 볼 수 있어요"}</Copy></div>
       {!demo && <BackupRow />}
-      <Link href="/archive" className="setting-row setting-row--button"><span className="setting-icon setting-icon--lilac"><Archive size={17} /></span><span className="setting-copy"><strong>지난 기록 보관함</strong><small>닫힌 공간에서 내가 쓴 기록</small></span><ChevronRight size={17} /></Link>
+      <Link href="/archive" className="space-row"><Copy title="지난 기록 보관함">닫힌 공간에서 내가 쓴 기록</Copy></Link>
       {demo ? <>
-        <button type="button" className="setting-row setting-row--button" onClick={() => void reset()}><span className="setting-icon setting-icon--yellow"><RotateCcw size={17} /></span><span className="setting-copy"><strong>데모 처음 상태로</strong><small>샘플 기록으로 되돌려요</small></span><ChevronRight size={17} /></button>
-        <button type="button" className="setting-row setting-row--button" onClick={() => void endDemo()}><span className="setting-icon setting-icon--peach"><LogOut size={17} /></span><span className="setting-copy"><strong>데모 끝내기</strong><small>데모 기록은 이 브라우저에 남아 있어요</small></span><ChevronRight size={17} /></button>
-      </> : <button type="button" className="setting-row setting-row--button" onClick={() => logout().catch((error) => toast.error(errorMessage(error)))}><span className="setting-icon setting-icon--peach"><LogOut size={17} /></span><span className="setting-copy"><strong>로그아웃</strong><small className="wrap-anywhere">{user.email} · 이 기기에서만 로그아웃돼요</small></span><ChevronRight size={17} /></button>}
+        <button type="button" className="space-row" onClick={() => void reset()}><Copy title="데모 처음 상태로">샘플 기록으로 되돌려요</Copy></button>
+        <button type="button" className="space-row" onClick={() => void endDemo()}><Copy title="데모 끝내기">데모 기록은 이 브라우저에 남아 있어요</Copy></button>
+      </> : <button type="button" className="space-row" onClick={() => logout().catch((error) => toast.error(errorMessage(error)))}><Copy title="로그아웃">{user.email} · 이 기기에서만 로그아웃돼요</Copy></button>}
     </section>
   );
 }
@@ -217,15 +265,12 @@ function LeaveSpace() {
     setCouple(null);
   }
 
+  if (!asking) return <button type="button" className="space-row" onClick={() => setAsking(true)}><span className="space-copy"><strong>공간 나가기</strong></span></button>;
   return (
-    <section className="space-bottom-actions">
-      {asking ? (
-        <div className="conflict-card leave-confirm" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text">
-          <h2 id="leave-title">{demo ? "데모 공간을 나갈까요?" : "정말 공간을 나갈까요?"}</h2>
-          <p id="leave-text">공간이 닫히고 {partner ? "두 사람 모두" : "더 이상"} 이곳의 기록을 볼 수 없어요. 각자 자기가 쓴 기록만 보관함에서 볼 수 있고, <b>되돌릴 수 없어요.</b>{demo && " 데모라서 실제 계정이나 공간은 바뀌지 않아요."}</p>
-          <div className="conflict-actions"><button type="button" autoFocus className="button button-secondary" disabled={busy} onClick={() => setAsking(false)}>취소</button><button type="button" className="button button-primary" disabled={busy} onClick={() => void leave()}>공간 닫고 나가기</button></div>
-        </div>
-      ) : <button type="button" className="space-danger-action" onClick={() => setAsking(true)}><LogOut size={16} /> 공간 나가기 <ChevronRight size={16} /></button>}
-    </section>
+    <div className="space-leave" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text">
+      <h2 id="leave-title">{demo ? "데모 공간을 나갈까요?" : "정말 공간을 나갈까요?"}</h2>
+      <p id="leave-text">공간이 닫히고 {partner ? "두 사람 모두" : "더 이상"} 이곳의 기록을 볼 수 없어요. 각자 자기가 쓴 기록만 보관함에서 볼 수 있고, <b>되돌릴 수 없어요.</b>{demo && " 데모라서 실제 계정이나 공간은 바뀌지 않아요."}</p>
+      <div><button type="button" autoFocus className="text-action" disabled={busy} onClick={() => setAsking(false)}>취소</button><button type="button" className="text-action" disabled={busy} onClick={() => void leave()}>공간 닫고 나가기</button></div>
+    </div>
   );
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Heart, LockKeyhole, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
-import { Avatars, CardPage, LoadError, Loading } from "@/components/Shared";
+import { PlainPage } from "@/components/AppFrame";
+import { LoadError, Loading } from "@/components/Shared";
 import { api, serverRequest } from "@/lib/api";
 import { errorMessage, hasCode } from "@/lib/errors";
 import { useLoad } from "@/lib/hooks";
@@ -24,15 +24,10 @@ export default function Invite() {
 }
 
 function InviteLetter({ inviter }: { inviter: string }) {
-  const { user } = useSession();
   return (
     <>
-      <div className="invite-sparkles"><Sparkles size={17} /><span>JUST FOR TWO</span></div>
-      <div className="invite-avatars"><Avatars me={user?.nickname ?? "나"} partner={inviter} /><span className="invite-heart"><Heart size={15} fill="currentColor" /></span></div>
-      <span className="invite-kicker">초대장이 도착했어요</span>
-      <h1><b>{inviter}</b>님이<br />둘만의 공간에 초대했어요.</h1>
-      <p className="invite-description">초대를 수락하면 사진과 글을 함께 기록하고<br className="desktop-break" /> 달력에서 둘의 추억을 모아볼 수 있어요.</p>
-      <div className="invite-preview-row"><div><strong>Ourlog</strong><small>둘만 볼 수 있는 커플 다이어리</small></div><LockKeyhole size={16} /></div>
+      <h1>{inviter}님이 둘만의 공간에 초대했어요.</h1>
+      <p className="plain-text">초대를 수락하면 사진과 글을 함께 기록하고, 달력에서 둘의 기록을 모아볼 수 있어요. 이 공간은 두 사람만 볼 수 있어요.</p>
     </>
   );
 }
@@ -69,30 +64,29 @@ function RealInvite({ token }: { token: string }) {
 
   if (hasCode(error, "INVITE_INVALID") || hasCode(error, "VALIDATION_ERROR")) {
     return (
-      <CardPage>
+      <PlainPage>
         <h1>사용할 수 없는 초대예요.</h1>
-        <p className="invite-description">초대는 한 번만 쓸 수 있고 7일이 지나면 만료돼요.<br />상대에게 새 초대 링크를 부탁해 주세요.</p>
-        <div className="card-links"><Link href="/" onClick={() => forgetInviteToken()}>홈으로 가기</Link></div>
-      </CardPage>
+        <p className="plain-text">초대는 한 번만 쓸 수 있고 7일이 지나면 만료돼요. 상대에게 새 초대 링크를 부탁해 주세요.</p>
+        <Link className="main-action" href="/" onClick={() => forgetInviteToken()}>홈으로 가기</Link>
+      </PlainPage>
     );
   }
-  if (error) return <CardPage><LoadError error={error} onRetry={reload} /></CardPage>;
-  if (!data || demo) return <CardPage><Loading /></CardPage>;
+  if (error) return <PlainPage><LoadError error={error} onRetry={reload} /></PlainPage>;
+  if (!data || demo) return <PlainPage><Loading /></PlainPage>;
 
   return (
-    <CardPage>
+    <PlainPage>
       <InviteLetter inviter={data.inviter_nickname} />
       {!user ? <>
-        <Link className="button button-primary invite-accept" href="/signup?next=/invite">회원가입하고 참여하기 <ArrowRight size={17} /></Link>
-        <p className="invite-login">이미 계정이 있다면 <Link href="/login?next=/invite">로그인</Link></p>
+        <Link className="main-action" href="/signup?next=/invite">회원가입하고 참여하기</Link>
+        <p className="plain-note">이미 계정이 있다면 <Link className="text-action" href="/login?next=/invite">로그인</Link></p>
       </> : couple ? <>
-        <p className="invite-notice" role="status">{couple.members.length === 2 ? "이미 두 사람이 함께 쓰는 공간이 있어요. 한 사람은 한 공간에만 있을 수 있어요." : "내가 만든 공간이 있어서 바로 참여할 수 없어요. 우리 공간에서 나간 뒤 이 초대를 다시 열어 주세요. 지금까지 쓴 기록은 보관함으로 옮겨져요."}</p>
-        <Link className="button button-secondary" href="/our-space">우리 공간으로 가기</Link>
-      </> : <>
-        <button className="button button-primary invite-accept" type="button" disabled={busy} onClick={() => void accept()}>{busy ? "참여하는 중…" : "초대 수락하기"} <ArrowRight size={17} /></button>
-        <p className="invite-privacy"><LockKeyhole size={13} /> 이 공간은 두 사람만 볼 수 있어요.</p>
-      </>}
-    </CardPage>
+        <p className="plain-text plain-text--strong" role="status">{couple.members.length === 2 ? "이미 두 사람이 함께 쓰는 공간이 있어요. 한 사람은 한 공간에만 있을 수 있어요." : "내가 만든 공간이 있어서 바로 참여할 수 없어요. 우리 공간에서 나간 뒤 이 초대를 다시 열어 주세요. 지금까지 쓴 기록은 보관함으로 옮겨져요."}</p>
+        <Link className="main-action" href="/our-space">우리 공간으로 가기</Link>
+      </> : (
+        <button className="main-action" type="button" disabled={busy} onClick={() => void accept()}>{busy ? "참여하는 중…" : "초대 수락하기"}</button>
+      )}
+    </PlainPage>
   );
 }
 
@@ -112,21 +106,21 @@ function DemoInvite() {
   }
 
   return (
-    <CardPage>
+    <PlainPage>
       <InviteLetter inviter="민준" />
-      <button className="button button-primary invite-accept" type="button" onClick={() => void accept()}>데모 초대 수락해 보기 <ArrowRight size={17} /></button>
-      <p className="invite-login">실제로 시작하려면 <Link href="/signup">회원가입</Link></p>
-      <p className="auth-footnote invite-footnote">이 화면은 데모예요. 실제 초대는 상대가 보낸 초대 링크로 열려요.</p>
-    </CardPage>
+      <button className="main-action" type="button" onClick={() => void accept()}>데모 초대 수락해 보기</button>
+      <p className="plain-note">실제로 시작하려면 <Link className="text-action" href="/signup">회원가입</Link></p>
+      <p className="plain-small">이 화면은 데모예요. 실제 초대는 상대가 보낸 초대 링크로 열려요.</p>
+    </PlainPage>
   );
 }
 
 function NoToken() {
   return (
-    <CardPage>
+    <PlainPage>
       <h1>초대 링크로 열어 주세요.</h1>
-      <p className="invite-description">상대가 보낸 링크 전체를 눌러야 초대를 확인할 수 있어요.<br />내가 초대하려면 우리 공간에서 링크를 만들어 주세요.</p>
-      <div className="card-links"><Link href="/our-space">우리 공간으로 가기</Link></div>
-    </CardPage>
+      <p className="plain-text">상대가 보낸 링크 전체를 눌러야 초대를 확인할 수 있어요. 내가 초대하려면 우리 공간에서 링크를 만들어 주세요.</p>
+      <Link className="main-action" href="/our-space">우리 공간으로 가기</Link>
+    </PlainPage>
   );
 }

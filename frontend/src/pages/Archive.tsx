@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
-import { Brand, DemoNote, LoadError, Loading, Picture } from "@/components/Shared";
+import { PlainPage } from "@/components/AppFrame";
+import { MoodSticker } from "@/components/moods/MoodSticker";
+import { LoadError, Loading, Picture } from "@/components/Shared";
 import { api } from "@/lib/api";
 import { entryTitle, formatLongDate, moodInfo } from "@/lib/diary";
 import { errorMessage, hasCode } from "@/lib/errors";
@@ -29,21 +30,24 @@ export default function Archive() {
   }
 
   return (
-    <main className="archive-page">
-      <header><Brand /><DemoNote /></header>
-      <Link href="/" className="back-link"><ArrowLeft size={17} /> 돌아가기</Link>
-      <div className="page-heading-row"><div><h1>지난 기록 보관함</h1><p>닫힌 공간에서 내가 쓴 기록이에요. 나만 볼 수 있고 수정은 할 수 없어요.</p></div></div>
-      {error ? <LoadError error={error} onRetry={reload} /> : !data ? <Loading /> : data.total === 0 ? <div className="empty-memory"><h2>보관된 기록이 없어요.</h2><p>공간을 나가면 내가 쓴 기록이 이곳에 남아요.</p></div> : (
-        <div className="archive-list">
+    <PlainPage wide>
+      <Link href="/" className="entry-back" aria-label="돌아가기">‹</Link>
+      <h1>지난 기록 보관함</h1>
+      <p className="plain-text">닫힌 공간에서 내가 쓴 기록이에요. 나만 볼 수 있고 수정은 할 수 없어요.</p>
+      {error ? <LoadError error={error} onRetry={reload} /> : !data ? <Loading /> : data.total === 0 ? <p className="state">보관된 기록이 없어요. 공간을 나가면 내가 쓴 기록이 이곳에 남아요.</p> : (
+        <>
           {data.items.map((entry) => (
-            <article className="archive-card" key={entry.id}>
-              <Picture src={entry.photo?.url} alt={`${entryTitle(entry)} 사진`} fallback={null} />
-              <div><small>{formatLongDate(entry.entry_date)} · {moodInfo(entry.mood).label}</small><h2>{entryTitle(entry)}</h2>{entry.content && <p>{entry.content}</p>}<button type="button" className="button button-secondary" onClick={() => void remove(entry)}>삭제</button></div>
+            <article className="archive-entry" key={entry.id}>
+              <div className="entry-top"><time dateTime={entry.entry_date}>{formatLongDate(entry.entry_date)}</time><button type="button" className="text-action" onClick={() => void remove(entry)}>삭제</button></div>
+              <h2 className={entry.title ? "entry-title" : "sr-only"}>{entryTitle(entry)}</h2>
+              <p className="entry-mood"><MoodSticker mood={entry.mood} className="mood-sticker" />{moodInfo(entry.mood).label}</p>
+              {entry.content && <p className="entry-body">{entry.content}</p>}
+              {entry.photo && <div className="entry-photo"><Picture src={entry.photo.url} width={entry.photo.width} height={entry.photo.height} alt={`${entryTitle(entry)} 사진`} fallback={<p className="feed-empty">사진을 불러오지 못했어요.</p>} /></div>}
             </article>
           ))}
-          {data.total > SIZE && <div className="conflict-actions"><button type="button" className="button button-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>이전</button><button type="button" className="button button-secondary" disabled={page * SIZE >= data.total} onClick={() => setPage(page + 1)}>다음</button></div>}
-        </div>
+          {data.total > SIZE && <div className="plain-links"><button type="button" className="text-action" disabled={page === 1} onClick={() => setPage(page - 1)}>이전</button><button type="button" className="text-action" disabled={page * SIZE >= data.total} onClick={() => setPage(page + 1)}>다음</button></div>}
+        </>
       )}
-    </main>
+    </PlainPage>
   );
 }

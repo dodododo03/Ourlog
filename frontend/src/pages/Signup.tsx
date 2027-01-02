@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, Heart, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { Link, useSearch } from "wouter";
-import { Brand } from "@/components/Shared";
+import { PlainPage } from "@/components/AppFrame";
 import { countChars } from "@/lib/diary";
 import { ApiError, errorMessage } from "@/lib/errors";
 import { useCooldown } from "@/lib/hooks";
@@ -62,41 +61,40 @@ export default function Signup() {
   }
 
   return (
-    <main className="auth-page auth-page--signup">
-      <div className="auth-brand"><Brand /></div>
-      <section className="auth-layout auth-layout--signup">
-        <div className="auth-story">
-          <div className="signup-art"><div className="orbit orbit--one" /><div className="orbit orbit--two" /><span className="signup-heart"><Heart size={34} fill="currentColor" /></span><span className="orbit-avatar orbit-avatar--a">너</span><span className="orbit-avatar orbit-avatar--b">나</span><span className="floating-star star-a">✳</span><span className="floating-star star-b">✦</span></div>
-          <div className="story-caption"><span className="eyebrow">A LITTLE SPACE FOR US</span><h2>우리 둘의 이야기를<br />여기서 시작해요.</h2><p>함께 만든 순간을 모아<br className="desktop-break" /> 우리만의 이야기로 남겨요.</p></div>
-          <div className="story-dots"><i /><i /><i /></div>
+    <PlainPage>
+      <h1>회원가입</h1>
+      <form onSubmit={submit} noValidate>
+        <div className="field">
+          <label htmlFor="signup-name">이름</label>
+          <input id="signup-name" autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "signup-name-error" : undefined} />
+          {errors.name && <p className="form-error" id="signup-name-error">{errors.name}</p>}
         </div>
-        <div className="auth-card-wrap">
-          <div className="auth-card auth-card--signup">
-            <div className="auth-mobile-mark"><span><Heart size={20} fill="currentColor" /></span></div>
-            <div className="auth-heading"><span className="auth-kicker">반가워요</span><h1>Ourlog에서<br />시작해볼까요?</h1><p>너와 나의 오늘이 차곡차곡 쌓이는 둘만의 기록 공간</p></div>
-            <form className="auth-form" onSubmit={submit} noValidate>
-              <label className="field-label" htmlFor="signup-name">이름</label>
-              <div className={`input-wrap ${errors.name ? "has-error" : ""}`}><UserRound size={18} /><input id="signup-name" autoComplete="name" placeholder="어떻게 불러드릴까요?" value={name} onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "signup-name-error" : undefined} /></div>
-              {errors.name && <p className="field-error" id="signup-name-error">{errors.name}</p>}
-              <label className="field-label" htmlFor="signup-email">이메일</label>
-              <div className={`input-wrap ${errors.email ? "has-error" : ""}`}><Mail size={18} /><input id="signup-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors((v) => ({ ...v, email: undefined })); }} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "signup-email-error" : undefined} /></div>
-              {errors.email && <p className="field-error" id="signup-email-error">{errors.email}</p>}
-              <label className="field-label" htmlFor="signup-password">비밀번호</label>
-              <div className={`input-wrap ${errors.password ? "has-error" : ""}`}><LockKeyhole size={18} /><input id="signup-password" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="8자 이상 입력해 주세요" value={password} onChange={(e) => { setPassword(e.target.value); setErrors((v) => ({ ...v, password: undefined })); }} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "signup-password-error" : undefined} /><button className="icon-button" type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>
-              {errors.password && <p className="field-error" id="signup-password-error">{errors.password}</p>}
-              <label className="field-label" htmlFor="signup-confirm">비밀번호 확인</label>
-              <div className={`input-wrap ${errors.confirm ? "has-error" : ""}`}><LockKeyhole size={18} /><input id="signup-confirm" type="password" autoComplete="new-password" placeholder="한 번 더 입력해 주세요" value={confirm} onChange={(e) => { setConfirm(e.target.value); setErrors((v) => ({ ...v, confirm: undefined })); }} aria-invalid={Boolean(errors.confirm)} aria-describedby={errors.confirm ? "signup-confirm-error" : undefined} /></div>
-              {errors.confirm && <p className="field-error" id="signup-confirm-error">{errors.confirm}</p>}
-              <label className={`terms-check ${errors.terms ? "terms-check--error" : ""}`}><input type="checkbox" checked={terms} aria-invalid={Boolean(errors.terms)} aria-describedby={errors.terms ? "signup-terms-error" : undefined} onChange={(e) => { setTerms(e.target.checked); setErrors((v) => ({ ...v, terms: undefined })); }} /><span className="fake-check"><span>✓</span></span><span><b>(필수)</b> 이용약관과 개인정보 안내에 동의해요.</span></label>
-              {errors.terms && <p className="field-error" id="signup-terms-error">{errors.terms}</p>}
-              {notice && <div className="form-notice" role="status">{notice}</div>}
-              <button className="button button-primary auth-submit" type="submit" disabled={busy || cooldown > 0}>{cooldown > 0 ? `${Math.ceil(cooldown / 60)}분 뒤에 다시 시도` : busy ? "만드는 중…" : "계정 만들기"} <ArrowRight size={17} /></button>
-            </form>
-            <p className="auth-switch">이미 계정이 있나요? <Link href={search ? `/login?${search}` : "/login"}>로그인</Link></p>
+        <div className="field">
+          <label htmlFor="signup-email">이메일</label>
+          <input id="signup-email" type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setErrors((v) => ({ ...v, email: undefined })); }} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "signup-email-error" : undefined} />
+          {errors.email && <p className="form-error" id="signup-email-error">{errors.email}</p>}
+        </div>
+        <div className="field">
+          <label htmlFor="signup-password">비밀번호 (8자 이상)</label>
+          <div className="field-row">
+            <input id="signup-password" type={showPassword ? "text" : "password"} autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); setErrors((v) => ({ ...v, password: undefined })); }} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "signup-password-error" : undefined} />
+            <button className="text-action" type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"}>{showPassword ? "숨기기" : "보기"}</button>
           </div>
+          {errors.password && <p className="form-error" id="signup-password-error">{errors.password}</p>}
         </div>
-      </section>
-      <footer className="auth-footer"><span>© 2027 Ourlog</span><span><Heart size={12} /> 둘만의 커플 다이어리</span></footer>
-    </main>
+        <div className="field">
+          <label htmlFor="signup-confirm">비밀번호 확인</label>
+          <input id="signup-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => { setConfirm(e.target.value); setErrors((v) => ({ ...v, confirm: undefined })); }} aria-invalid={Boolean(errors.confirm)} aria-describedby={errors.confirm ? "signup-confirm-error" : undefined} />
+          {errors.confirm && <p className="form-error" id="signup-confirm-error">{errors.confirm}</p>}
+        </div>
+        <div className="field">
+          <label className="check"><input type="checkbox" checked={terms} aria-invalid={Boolean(errors.terms)} aria-describedby={errors.terms ? "signup-terms-error" : undefined} onChange={(e) => { setTerms(e.target.checked); setErrors((v) => ({ ...v, terms: undefined })); }} />(필수) 이용약관과 개인정보 안내에 동의해요.</label>
+          {errors.terms && <p className="form-error" id="signup-terms-error">{errors.terms}</p>}
+        </div>
+        {notice && <p className="form-error" role="status">{notice}</p>}
+        <button className="main-action" type="submit" disabled={busy || cooldown > 0}>{cooldown > 0 ? `${Math.ceil(cooldown / 60)}분 뒤에 다시 시도` : busy ? "만드는 중…" : "계정 만들기"}</button>
+      </form>
+      <p className="plain-note">이미 계정이 있나요? <Link className="text-action" href={search ? `/login?${search}` : "/login"}>로그인</Link></p>
+    </PlainPage>
   );
 }
