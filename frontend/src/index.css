@@ -413,11 +413,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .auth-brand { width: min(100%, 1180px); margin: 0 auto; }
 .auth-layout { display: grid; grid-template-columns: minmax(330px, 1fr) minmax(410px, 490px); align-items: center; gap: clamp(32px, 7vw, 105px); width: min(100%, 1035px); margin: 27px auto 22px; flex: 1; }
 .auth-story { position: relative; max-width: 460px; padding: 0 0 15px; }
-.story-image-wrap { position: relative; width: min(100%, 365px); height: 262px; margin-bottom: 28px; overflow: visible; }
-.story-image { width: 100%; height: 100%; border: 8px solid #fffefa; border-radius: 27px; object-fit: cover; object-position: center 52%; box-shadow: 0 18px 42px rgba(73,58,44,.13); transform: rotate(-2deg); }
-.story-sticker { position: absolute; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.8); border-radius: 999px; box-shadow: 0 8px 18px rgba(64,48,38,.1); }
-.story-sticker--one { top: -12px; right: 16px; width: 41px; height: 41px; color: #e76d5b; background: #fff3e7; transform: rotate(11deg); }
-.story-sticker--two { right: -16px; bottom: 18px; padding: 9px 13px; color: #826f61; background: #fff9e8; font-size: 10px; font-weight: 750; transform: rotate(4deg); }
 .story-caption { margin-top: 0; }
 .story-caption h2 { margin: 10px 0 10px; color: #302d29; font-size: clamp(27px, 3.2vw, 39px); font-weight: 800; letter-spacing: -.08em; line-height: 1.32; }
 .story-caption p { margin: 0; color: #888076; font-size: 12px; line-height: 1.8; }
@@ -499,8 +494,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .invite-card h1 b { color: var(--coral-dark); }
 .invite-description { margin: 0; color: #8e867c; font-size: 10px; line-height: 1.8; }
 .invite-preview-row { display: flex; align-items: center; gap: 10px; margin: 20px 0; padding: 12px; border: 1px solid #eee7df; border-radius: 14px; text-align: left; }
-.invite-preview-photo { flex: 0 0 46px; height: 46px; border-radius: 11px; background: url('/images/couple-cafe.jpg') center/cover; }
-.invite-preview-row > div:nth-child(2) { display: grid; gap: 5px; }
+.invite-preview-row > div { display: grid; gap: 5px; }
 .invite-preview-row strong { color: #514b44; font-size: 10px; }
 .invite-preview-row small { color: #a0988e; font-size: 8px; }
 .invite-preview-row > svg { margin-left: auto; color: #a79786; }
@@ -540,7 +534,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .calendar-page-grid { grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr); }
   .auth-page, .invite-page { padding: 19px 25px 15px; }
   .auth-layout { gap: 28px; grid-template-columns: minmax(260px, .9fr) minmax(370px, 1.1fr); }
-  .story-image-wrap { height: 220px; }
   .signup-art { transform: scale(.85); transform-origin: left center; margin-bottom: -5px; }
 }
 @media (max-width: 680px) {

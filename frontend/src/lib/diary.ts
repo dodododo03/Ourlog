@@ -10,7 +10,7 @@ export const MOODS: { value: Mood; label: string; icon: string; tone: string }[]
   { value: "excited", label: "설렘", icon: "✦", tone: "yellow" },
   { value: "longing", label: "그리움", icon: "♡", tone: "rose" },
   { value: "proud", label: "뿌듯", icon: "✿", tone: "mint" },
-  { value: "tired", label: "피곤", icon: "☾", tone: "slate" },
+  { value: "tired", label: "지침", icon: "☾", tone: "slate" },
   { value: "upset", label: "속상", icon: "☂", tone: "blue" },
 ];
 export const moodInfo = (mood: Mood) => MOODS.find((m) => m.value === mood)!;

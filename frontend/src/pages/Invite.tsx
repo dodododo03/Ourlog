@@ -32,7 +32,7 @@ function InviteLetter({ inviter }: { inviter: string }) {
       <span className="invite-kicker">초대장이 도착했어요</span>
       <h1><b>{inviter}</b>님이<br />둘만의 공간에 초대했어요.</h1>
       <p className="invite-description">초대를 수락하면 사진과 글을 함께 기록하고<br className="desktop-break" /> 달력에서 둘의 추억을 모아볼 수 있어요.</p>
-      <div className="invite-preview-row"><div className="invite-preview-photo" /><div><strong>OurLog</strong><small>둘만 볼 수 있는 커플 다이어리</small></div><LockKeyhole size={16} /></div>
+      <div className="invite-preview-row"><div><strong>Ourlog</strong><small>둘만 볼 수 있는 커플 다이어리</small></div><LockKeyhole size={16} /></div>
     </>
   );
 }

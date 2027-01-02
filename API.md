@@ -234,7 +234,7 @@ function localDate(d = new Date()) {
 | `excited` | 설렘 |
 | `longing` | 그리움 |
 | `proud` | 뿌듯 |
-| `tired` | 피곤 |
+| `tired` | 지침 |
 | `upset` | 속상 |
 
 ### 목록

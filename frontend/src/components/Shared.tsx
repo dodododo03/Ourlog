@@ -15,9 +15,9 @@ const navigation = [
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/" className={`brand ${compact ? "brand--compact" : ""}`} aria-label="OurLog 아워로그 홈">
+    <Link href="/" className={`brand ${compact ? "brand--compact" : ""}`} aria-label="Ourlog 홈">
       <span className="brand-mark"><Heart size={18} fill="currentColor" strokeWidth={2.3} /></span>
-      {!compact && <span className="brand-copy"><strong>OurLog</strong><small>아워로그</small></span>}
+      {!compact && <span className="brand-copy"><strong>Ourlog</strong></span>}
     </Link>
   );
 }
@@ -123,7 +123,7 @@ export function CardPage({ children }: { children: ReactNode }) {
     <main className="invite-page">
       <header className="invite-top"><Brand /><DemoNote /></header>
       <section className="invite-card">{children}</section>
-      <footer className="auth-footer"><span>© 2027 OurLog</span><span><Heart size={12} /> 둘만의 커플 다이어리</span></footer>
+      <footer className="auth-footer"><span>© 2027 Ourlog</span><span><Heart size={12} /> 둘만의 커플 다이어리</span></footer>
     </main>
   );
 }

@@ -73,7 +73,7 @@ export default function Signup() {
         <div className="auth-card-wrap">
           <div className="auth-card auth-card--signup">
             <div className="auth-mobile-mark"><span><Heart size={20} fill="currentColor" /></span></div>
-            <div className="auth-heading"><span className="auth-kicker">반가워요, 아워로그</span><h1>OurLog에서<br />시작해볼까요?</h1><p>너와 나의 오늘이 차곡차곡 쌓이는 둘만의 기록 공간</p></div>
+            <div className="auth-heading"><span className="auth-kicker">반가워요</span><h1>Ourlog에서<br />시작해볼까요?</h1><p>너와 나의 오늘이 차곡차곡 쌓이는 둘만의 기록 공간</p></div>
             <form className="auth-form" onSubmit={submit} noValidate>
               <label className="field-label" htmlFor="signup-name">이름</label>
               <div className={`input-wrap ${errors.name ? "has-error" : ""}`}><UserRound size={18} /><input id="signup-name" autoComplete="name" placeholder="어떻게 불러드릴까요?" value={name} onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "signup-name-error" : undefined} /></div>
@@ -96,7 +96,7 @@ export default function Signup() {
           </div>
         </div>
       </section>
-      <footer className="auth-footer"><span>© 2027 OurLog</span><span><Heart size={12} /> 둘만의 커플 다이어리</span></footer>
+      <footer className="auth-footer"><span>© 2027 Ourlog</span><span><Heart size={12} /> 둘만의 커플 다이어리</span></footer>
     </main>
   );
 }

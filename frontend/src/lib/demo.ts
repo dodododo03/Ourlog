@@ -25,13 +25,12 @@ export const resetDemo = () => writeStore("localStorage", DATA, null);
 
 function samples(): DemoData {
   const today = dateKey(new Date());
-  const sample = (days: number, fields: Pick<DemoEntry, "id" | "mood" | "title" | "content" | "mine" | "hearts"> & { cafe?: boolean }): DemoEntry => {
-    const { cafe, ...rest } = fields;
+  const sample = (days: number, fields: Pick<DemoEntry, "id" | "mood" | "title" | "content" | "mine" | "hearts">): DemoEntry => {
     const at = new Date(Date.now() - days * 86_400_000).toISOString();
     return {
-      ...rest,
+      ...fields,
       entry_date: addDays(today, -days),
-      photo: cafe ? { url: "/images/couple-cafe.jpg", width: 1400, height: 933 } : null,
+      photo: null,
       version: 1,
       created_at: at,
       updated_at: at,
@@ -41,7 +40,7 @@ function samples(): DemoData {
     nickname: "도경",
     couple: { started_on: addDays(today, -27), partner: true },
     entries: [
-      sample(0, { id: "sample-cafe", mood: "calm", title: "비 오는 날, 커피 한 잔", content: "창밖에 비가 내리고 우리는 따뜻한 커피를 마셨어. 별 얘기 아닌데도 같이 있으니 오래 기억하고 싶다.", mine: true, hearts: { count: 1, by_me: false }, cafe: true }),
+      sample(0, { id: "sample-cafe", mood: "calm", title: "비 오는 날, 커피 한 잔", content: "창밖에 비가 내리고 우리는 따뜻한 커피를 마셨어. 별 얘기 아닌데도 같이 있으니 오래 기억하고 싶다.", mine: true, hearts: { count: 1, by_me: false } }),
       sample(3, { id: "sample-walk", mood: "happy", title: "집 앞을 천천히 걷던 밤", content: "한 바퀴만 돌자고 나왔는데 이야기가 길어져서 평소보다 멀리 걸었다. 다음엔 따뜻한 옷 꼭 챙기기!", mine: false, hearts: { count: 1, by_me: true } }),
       sample(7, { id: "sample-dinner", mood: "excited", title: "같이 만든 저녁 식탁", content: "조금 서툴렀지만 같이 만들어서 더 맛있었던 파스타. 다음에는 디저트까지 만들어보자.", mine: true, hearts: { count: 0, by_me: false } }),
     ],
@@ -80,12 +79,6 @@ const toEntry = (data: DemoData, { mine, ...entry }: DemoEntry): Entry => ({
 const toUser = (data: DemoData): User => ({ id: 0, email: "", nickname: data.nickname, created_at: "" });
 const newestFirst = (a: DemoEntry, b: DemoEntry) =>
   b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at);
-
-/** 달력 목록에는 사진 주소가 없으므로 id로 만든다. */
-export function photoSrc(id: string): string {
-  if (!isDemo()) return `/api/entries/${id}/photo`;
-  return read().entries.find((entry) => entry.id === id)?.photo?.url ?? "";
-}
 
 async function shrink(file: File): Promise<Entry["photo"]> {
   try {

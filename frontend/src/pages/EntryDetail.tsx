@@ -66,7 +66,7 @@ function Detail({ entry, onChange }: { entry: Entry; onChange: (entry: Entry) =>
       <article className="detail-card">
         <div className="detail-cover"><Picture src={entry.photo?.url} alt={`${entryTitle(entry)} 사진`} fallback={<div className="detail-cover-placeholder"><span>우리의 작은 순간</span><Heart size={38} fill="currentColor" /></div>} /><span className="detail-cover-date"><CalendarDays size={15} /> {formatLongDate(entry.entry_date)}</span></div>
         <div className="detail-content">
-          <div className="detail-author-row"><div className={`detail-author-avatar avatar--${author.is_me ? "peach" : "lilac"}`} aria-hidden="true">{firstLetter(author.nickname)}</div><div><strong>{author.nickname}</strong><span>OurLog에 남긴 기록</span></div><CoupleAvatars small /></div>
+          <div className="detail-author-row"><div className={`detail-author-avatar avatar--${author.is_me ? "peach" : "lilac"}`} aria-hidden="true">{firstLetter(author.nickname)}</div><div><strong>{author.nickname}</strong><span>Ourlog에 남긴 기록</span></div><CoupleAvatars small /></div>
           <h1>{entryTitle(entry)}</h1>
           <p className={`detail-body ${entry.content ? "" : "detail-body--empty"}`}>{entry.content ?? (entry.photo ? "사진으로 남긴 순간이에요." : "기분으로 남긴 하루예요.")}</p>
           <span className={`mood-pill mood-pill--${mood.tone}`}><i /> 이날의 기분 · {mood.label}</span>

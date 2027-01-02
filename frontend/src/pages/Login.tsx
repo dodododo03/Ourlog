@@ -56,18 +56,13 @@ export default function Login() {
       <div className="auth-brand"><Brand /></div>
       <section className="auth-layout">
         <div className="auth-story">
-          <div className="story-image-wrap">
-            <img src="/images/couple-cafe.jpg" alt="커피 두 잔을 나란히 든 두 사람의 손" className="story-image" />
-            <span className="story-sticker story-sticker--one"><Heart size={15} fill="currentColor" /></span>
-            <span className="story-sticker story-sticker--two">같이여서 좋은 날</span>
-          </div>
           <div className="story-caption"><span className="eyebrow">JUST FOR TWO</span><h2>오늘의 순간을<br />우리만의 이야기로</h2><p>둘만의 작은 기록을 남기고<br className="desktop-break" /> 언제든 다시 꺼내봐요.</p></div>
           <div className="story-dots"><i /><i /><i /></div>
         </div>
         <div className="auth-card-wrap">
           <div className="auth-card">
             <div className="auth-mobile-mark"><span><Heart size={20} fill="currentColor" /></span></div>
-            <div className="auth-heading"><span className="auth-kicker">다시 만나 반가워요</span><h1>OurLog로<br />돌아올 시간이에요.</h1><p>너와 나의 오늘이 차곡차곡 쌓이는 둘만의 기록 공간</p></div>
+            <div className="auth-heading"><span className="auth-kicker">다시 만나 반가워요</span><h1>Ourlog로<br />돌아올 시간이에요.</h1><p>너와 나의 오늘이 차곡차곡 쌓이는 둘만의 기록 공간</p></div>
             <form className="auth-form" onSubmit={submit} noValidate>
               <label className="field-label" htmlFor="login-email">이메일</label>
               <div className={`input-wrap ${errors.email ? "has-error" : ""}`}><Mail size={18} /><input id="login-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors((v) => ({ ...v, email: undefined })); }} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined} /></div>
@@ -85,7 +80,7 @@ export default function Login() {
           </div>
         </div>
       </section>
-      <footer className="auth-footer"><span>© 2027 OurLog</span><span><Heart size={12} /> 둘만의 커플 다이어리</span></footer>
+      <footer className="auth-footer"><span>© 2027 Ourlog</span><span><Heart size={12} /> 둘만의 커플 다이어리</span></footer>
     </main>
   );
 }
